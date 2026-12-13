@@ -1,7 +1,7 @@
 import { createTokenizer } from './japanese/tokenizer.js';
 import { gmRequest } from '../core/gm.js';
-import { JLPT_WORDS } from './japanese/jlptWords.js';
 import { Language } from './Language.js';
+import { loadJlptWords } from './japanese/jlptWords.js';
 import { mapJishoResponse } from './japanese/jisho.js';
 import { buildJlptIndex, JAPANESE_LABELS, segmentTokens } from './japanese/japanese.js';
 
@@ -15,10 +15,11 @@ const PREFETCH_BUDGET = 8;
  * The collaborators can be replaced so tests need no dictionary download or network.
  */
 export class JapaneseLanguage extends Language {
-	constructor({ buildTokenizer = createTokenizer, request = gmRequest, now = Date.now } = {}) {
+	constructor({ buildTokenizer = createTokenizer, loadWords = loadJlptWords, request = gmRequest, now = Date.now } = {}) {
 		super({ code: 'ja', name: 'JP', labels: JAPANESE_LABELS });
 
 		this.buildTokenizer = buildTokenizer;
+		this.loadWords = loadWords;
 		this.request = request;
 		this.now = now;
 		this.tokenizer = null;
@@ -27,7 +28,7 @@ export class JapaneseLanguage extends Language {
 	}
 
 	async load() {
-		this.jlptIndex ??= buildJlptIndex(JLPT_WORDS);
+		this.jlptIndex ??= buildJlptIndex(await this.loadWords());
 		this.tokenizer ??= await this.buildTokenizer();
 	}
 

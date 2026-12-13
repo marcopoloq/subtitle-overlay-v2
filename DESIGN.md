@@ -61,7 +61,7 @@ More languages will be added later, so everything language-specific sits behind 
 - **Loading:** cues render as plain text first. `load()` runs in the background and the current and later cues re-render with segments when it resolves.
   - A failed load leaves plain text, shows an error line in the panel and retries on a later cue.
   - Playback and hotkeys never depend on the module.
-- **Data:** the kuromoji dictionary is fetched at runtime from the pinned jsDelivr URL and cached in IndexedDB, as in v1. The JLPT word lists are bundled. A module's `load()` may fetch and cache its own data.
+- **Data:** the kuromoji dictionary is fetched at runtime from the pinned jsDelivr URL and cached in IndexedDB, as in v1. The JLPT word lists are likewise fetched from jsDelivr (`jlptWords.json`) and cached in IndexedDB, not bundled. A module's `load()` may fetch and cache its own data.
 - **Timing offset:** manual, in ms, for the top slot only (local file or site track).
   - The bottom slot is never shifted.
   - It resets to 0 when the top track is cleared, including on an episode switch.

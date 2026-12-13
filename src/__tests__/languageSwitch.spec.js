@@ -8,6 +8,7 @@ const tokenizeJapanese = vi.fn(() => [{ surface_form: '犬', pos: '名詞', basi
 const buildTokenizer = vi.fn(async () => ({ tokenize: tokenizeJapanese }));
 
 vi.mock('../languages/japanese/tokenizer.js', () => ({ createTokenizer: (...args) => buildTokenizer(...args) }));
+vi.mock('../languages/japanese/jlptWords.js', () => ({ loadJlptWords: async () => ({ N5: '犬' }) }));
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 

@@ -39,11 +39,12 @@ describe('mapJishoResponse', () => {
 });
 
 describe('JapaneseLanguage', () => {
+	const loadWords = vi.fn(async () => ({ N5: '食べる|たべる' }));
 	const fakeTokenizer = { tokenize: () => [{ surface_form: '食べ', basic_form: '食べる', pos: '動詞', pos_detail_1: '自立', reading: 'タベ', conjugated_form: '連用形' }] };
 
 	it('tokenizes into segments after load, with the dictionary faked', async () => {
 		const buildTokenizer = vi.fn(async () => fakeTokenizer);
-		const language = new JapaneseLanguage({ buildTokenizer });
+		const language = new JapaneseLanguage({ buildTokenizer, loadWords });
 
 		await language.load();
 		await language.load();
@@ -54,7 +55,7 @@ describe('JapaneseLanguage', () => {
 
 	it('can load again after a failed load', async () => {
 		const buildTokenizer = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(fakeTokenizer);
-		const language = new JapaneseLanguage({ buildTokenizer });
+		const language = new JapaneseLanguage({ buildTokenizer, loadWords });
 
 		await expect(language.load()).rejects.toThrow('offline');
 		await expect(language.load()).resolves.toBeUndefined();
