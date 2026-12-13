@@ -8,8 +8,7 @@ import { clearSlot, resetSlotCursor, setSlotCues } from './subtitles/slots.js';
 import { fontSizeCss, positionCaptions } from './captions.js';
 
 const PANEL_ID = 'tm-external-srt-panel';
-const TOP_IDLE_STATUS = 'Choose an SRT file or a streaming track to begin.';
-const BOTTOM_IDLE_STATUS = 'Choose an SRT file or a streaming track to begin.';
+const IDLE_STATUS = 'Choose an SRT file or a streaming track to begin.';
 
 function makeButton(text, className = '') {
 	const button = makeElement('button', className, text);
@@ -71,7 +70,7 @@ function makeTrackSelect(labelText, source) {
 /**
  * Wires a font size input (1-4 vw) to its slot and caption.
  */
-function bindFontInput(input, slot, slotName, caption) {
+function bindFontInput(input, slot, caption) {
 	input.addEventListener('change', () => {
 		const value = Number(input.value);
 
@@ -82,7 +81,7 @@ function bindFontInput(input, slot, slotName, caption) {
 		}
 
 		slot.fontSizeVw = clampFontSize(value);
-		saveFontSize(slotName, slot.fontSizeVw);
+		saveFontSize(slot.name, slot.fontSizeVw);
 		input.value = String(slot.fontSizeVw);
 		caption.style.fontSize = fontSizeCss(slot);
 	});
@@ -161,14 +160,17 @@ function createPositionField(captionsContainer, player) {
 }
 
 /**
- * Top track section: a local SRT file or a site track, plus the language dropdown, its module's error line and the timing offset.
+ * A slot's section (top and bottom are identical): a local SRT file or a site track, the language dropdown with its module's error line,
+ * font size, the timing offset, Clear and the status.
  */
-function createTopSection({ source, siteName, captions, activeLanguage }) {
-	const section = makeSection('Top track');
+function createSlotSection(slot, { source, siteName, captions }) {
+	const caption = captions[slot.name];
+	const { activeLanguage } = slot;
+	const section = makeSection(`${slot.name[0].toUpperCase()}${slot.name.slice(1)} track`);
 
 	const track = makeTrackSelect('Or choose a subtitle track', source);
-	const status = makeElement('div', 'tm-srt-status', TOP_IDLE_STATUS);
-	const file = makeFileTrack({ slot: state.top, caption: captions.top, status, trackSelect: track.select });
+	const status = makeElement('div', 'tm-srt-status', IDLE_STATUS);
+	const file = makeFileTrack({ slot, caption, status, trackSelect: track.select });
 	section.appendChild(file.label);
 	section.appendChild(track.label);
 
@@ -180,10 +182,10 @@ function createTopSection({ source, siteName, captions, activeLanguage }) {
 	languageLabel.appendChild(languageSelect);
 	section.appendChild(languageLabel);
 
-	const font = makeNumberField('Font size (vw)', { min: 1, max: 4, step: 0.1, value: state.top.fontSizeVw });
+	const font = makeNumberField('Font size (vw)', { min: 1, max: 4, step: 0.1, value: slot.fontSizeVw });
 	section.appendChild(font.label);
 
-	const offset = makeNumberField('Manual timing adjustment (ms)', { min: -600000, max: 600000, step: 100, value: state.offsetMs });
+	const offset = makeNumberField('Manual timing adjustment (ms)', { min: -600000, max: 600000, step: 100, value: slot.offsetMs });
 	section.appendChild(offset.label);
 
 	const resetButton = makeButton('Reset timing');
@@ -201,94 +203,54 @@ function createTopSection({ source, siteName, captions, activeLanguage }) {
 		languageError.textContent = session.errorMessage ? `Could not load the ${session.language.code} dictionary: ${session.errorMessage}. Showing plain text.` : '';
 	}
 
+	activeLanguage.onSessionChange(showLanguageError);
+	activeLanguage.onSwitch(({ session }) => showLanguageError(session));
+	showLanguageError(activeLanguage.current.session);
+
 	function setOffset(value) {
-		state.offsetMs = value;
+		slot.offsetMs = value;
 		offset.input.value = String(value);
-		resetSlotCursor(state.top);
+		resetSlotCursor(slot);
 	}
 
 	offset.input.addEventListener('change', () => {
 		const value = Number(offset.input.value);
 
 		if (Number.isFinite(value)) setOffset(value);
-		else offset.input.value = String(state.offsetMs);
+		else offset.input.value = String(slot.offsetMs);
 	});
 	resetButton.addEventListener('click', () => setOffset(0));
 
 	track.select.addEventListener('change', () => {
 		file.input.value = '';
-		loadTrack({ source, siteName, select: track.select, slot: state.top, caption: captions.top, status });
+		loadTrack({ source, siteName, select: track.select, slot, caption, status });
 	});
 
 	function clear() {
-		clearSlot(state.top);
-		captions.top.textContent = '';
+		clearSlot(slot);
+		caption.textContent = '';
 		file.input.value = '';
 		track.select.value = '';
-		status.textContent = TOP_IDLE_STATUS;
+		status.textContent = IDLE_STATUS;
 		setOffset(0);
 	}
 
-	const autoTrack = createAutoTrack('top', track.select, source);
+	const autoTrack = createAutoTrack(slot.name, track.select, source);
 
 	clearButton.addEventListener('click', () => {
 		autoTrack.forget();
 		clear();
 	});
-	bindFontInput(font.input, state.top, 'top', captions.top);
-
-	return { section, clear, showLanguageError, syncTracks: track.sync, applyAutoTrack: autoTrack.apply };
-}
-
-/**
- * Bottom track section: a local SRT file or a site track.
- */
-function createBottomSection({ source, siteName, captions }) {
-	const section = makeSection('Bottom track');
-
-	const track = makeTrackSelect('Or choose a subtitle track', source);
-	const status = makeElement('div', 'tm-srt-status', BOTTOM_IDLE_STATUS);
-	const file = makeFileTrack({ slot: state.bottom, caption: captions.bottom, status, trackSelect: track.select });
-	section.appendChild(file.label);
-	section.appendChild(track.label);
-
-	const font = makeNumberField('Font size (vw)', { min: 1, max: 4, step: 0.1, value: state.bottom.fontSizeVw });
-	section.appendChild(font.label);
-
-	const clearButton = makeButton('Clear');
-	section.appendChild(clearButton);
-
-	section.appendChild(status);
-
-	track.select.addEventListener('change', () => {
-		file.input.value = '';
-		loadTrack({ source, siteName, select: track.select, slot: state.bottom, caption: captions.bottom, status });
-	});
-
-	function clear() {
-		clearSlot(state.bottom);
-		captions.bottom.textContent = '';
-		file.input.value = '';
-		track.select.value = '';
-		status.textContent = BOTTOM_IDLE_STATUS;
-	}
-
-	const autoTrack = createAutoTrack('bottom', track.select, source);
-
-	clearButton.addEventListener('click', () => {
-		autoTrack.forget();
-		clear();
-	});
-	bindFontInput(font.input, state.bottom, 'bottom', captions.bottom);
+	bindFontInput(font.input, slot, caption);
 
 	return { section, clear, syncTracks: track.sync, applyAutoTrack: autoTrack.apply };
 }
 
 /**
- * Builds the settings panel and its toggle button; `activeLanguage` is the top slot's language state; `clearTracks` empties both slots and their controls;
+ * Builds the settings panel and its toggle button; `clearTracks` empties both slots and their controls;
  * `syncTracks` refreshes the track selects from the source; `applyAutoTracks` re-selects each slot's remembered track.
  */
-export function createPanel({ site, captions, activeLanguage }) {
+export function createPanel({ site, captions }) {
 	const panel = makeElement('div', 'tm-srt-panel');
 	panel.id = PANEL_ID;
 
@@ -297,14 +259,13 @@ export function createPanel({ site, captions, activeLanguage }) {
 	panel.appendChild(makeElement('strong', '', 'Subtitle overlay'));
 	panel.appendChild(createPositionField(captions.container, site.player));
 
-	const options = { source: site.source, siteName: site.name, captions, activeLanguage };
-	const top = createTopSection(options);
-	const bottom = createBottomSection(options);
+	const options = { source: site.source, siteName: site.name, captions };
+	const sections = [state.top, state.bottom].map((slot) => createSlotSection(slot, options));
 
-	top.section.open = true;
-	bottom.section.open = true;
-	panel.appendChild(top.section);
-	panel.appendChild(bottom.section);
+	for (const { section } of sections) {
+		section.open = true;
+		panel.appendChild(section);
+	}
 
 	const toggle = makeButton('Subtitle settings', 'tm-srt-toggle');
 
@@ -326,17 +287,13 @@ export function createPanel({ site, captions, activeLanguage }) {
 		panel,
 		toggle,
 		clearTracks() {
-			top.clear();
-			bottom.clear();
+			sections.forEach((section) => section.clear());
 		},
-		showLanguageError: top.showLanguageError,
 		syncTracks() {
-			top.syncTracks();
-			bottom.syncTracks();
+			sections.forEach((section) => section.syncTracks());
 		},
 		applyAutoTracks() {
-			top.applyAutoTrack();
-			bottom.applyAutoTrack();
+			sections.forEach((section) => section.applyAutoTrack());
 		},
 	};
 }

@@ -47,12 +47,17 @@ export function addStyles(labels) {
 			box-sizing: border-box;
 		}
 
-		#${OVERLAY_ID} .tm-srt-caption:empty:not(.tm-srt-reserved) {
+		#${OVERLAY_ID} .tm-srt-caption:empty:not(.tm-srt-reserved):not(.tm-srt-fixed-lines) {
 			display: none;
 		}
 
 		#${OVERLAY_ID} .tm-srt-caption.tm-srt-reserved {
 			min-height: 1.35em;
+			box-sizing: content-box;
+		}
+
+		#${OVERLAY_ID} .tm-srt-caption.tm-srt-fixed-lines {
+			min-height: 2.7em;
 			box-sizing: content-box;
 		}
 

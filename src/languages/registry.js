@@ -6,8 +6,9 @@ import { NoLanguage } from './NoLanguage.js';
  */
 const LANGUAGES = { none: NoLanguage, ja: JapaneseLanguage };
 
-const DEFAULT_LANGUAGE = 'ja';
-const STORAGE_KEY = 'tm-subtitle-overlay-v2:language';
+// Each caption slot has its own saved language and default.
+const DEFAULT_LANGUAGES = { top: 'ja', bottom: 'none' };
+const STORAGE_PREFIX = 'tm-subtitle-overlay-v2:language:';
 
 // One module per code, so switching back to a language does not reload it.
 const instances = new Map();
@@ -43,21 +44,21 @@ export function getAllLabels() {
 }
 
 /**
- * The saved language code; the default when nothing valid is saved or storage is unavailable.
+ * The saved language code of a slot; the slot's default when nothing valid is saved or storage is unavailable.
  */
-export function readLanguageCode() {
+export function readLanguageCode(slotName) {
 	try {
-		const code = localStorage.getItem(STORAGE_KEY);
+		const code = localStorage.getItem(STORAGE_PREFIX + slotName);
 
-		return code in LANGUAGES ? code : DEFAULT_LANGUAGE;
+		return code in LANGUAGES ? code : DEFAULT_LANGUAGES[slotName];
 	} catch {
-		return DEFAULT_LANGUAGE;
+		return DEFAULT_LANGUAGES[slotName];
 	}
 }
 
-export function saveLanguageCode(code) {
+export function saveLanguageCode(slotName, code) {
 	try {
-		localStorage.setItem(STORAGE_KEY, code);
+		localStorage.setItem(STORAGE_PREFIX + slotName, code);
 	} catch {
 		// Storage unavailable: the choice lasts until reload.
 	}

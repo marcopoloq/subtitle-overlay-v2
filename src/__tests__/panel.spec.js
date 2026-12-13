@@ -13,8 +13,7 @@ function makePanel() {
 	const source = { getTracks: () => [{ label: 'English', url: 'u', lang: 'en' }], getVideoId: () => 'v1', loadCues: vi.fn() };
 	const captions = { container: document.createElement('div'), top: document.createElement('div'), bottom: document.createElement('div') };
 	const site = { name: 'Site', source, player: { getCaptionFrame: () => null } };
-	const activeLanguage = { code: 'none', select: vi.fn() };
-	const built = createPanel({ site, captions, activeLanguage });
+	const built = createPanel({ site, captions });
 
 	return { ...built, captions, source };
 }
@@ -102,5 +101,78 @@ describe('panel local file pickers', () => {
 		expect(value).toHaveBeenCalledWith('');
 		expect(state.top.cues).toHaveLength(0);
 		expect(state.bottom.cues).toHaveLength(0);
+	});
+});
+
+describe('identical slot sections', () => {
+	const buttonOf = (section, text) => [...section.querySelectorAll('button')].find((button) => button.textContent === text);
+	const offsetInputOf = (section) => [...section.querySelectorAll('label')].find((label) => label.textContent.startsWith('Manual timing')).querySelector('input');
+
+	beforeEach(() => {
+		localStorage.clear();
+		state.top.offsetMs = 0;
+		state.bottom.offsetMs = 0;
+	});
+
+	it('gives both sections the same controls', () => {
+		const { panel } = makePanel();
+		const labels = (title) => [...sectionOf(panel, title).querySelectorAll('label, button')].map((element) => element.firstChild.textContent);
+
+		expect(labels('Bottom track')).toEqual(labels('Top track'));
+	});
+
+	it('switches the bottom slot language without touching the top slot', () => {
+		const { panel } = makePanel();
+		const bottom = sectionOf(panel, 'Bottom track');
+		const select = [...bottom.querySelectorAll('select')].find((element) => element.querySelector('option[value="none"]'));
+		const topCode = state.top.activeLanguage.code;
+		expect(select.value).toBe('none');
+
+		select.value = 'ja';
+		select.dispatchEvent(new Event('change'));
+
+		expect(state.bottom.activeLanguage.code).toBe('ja');
+		expect(state.top.activeLanguage.code).toBe(topCode);
+		expect(localStorage.getItem('tm-subtitle-overlay-v2:language:bottom')).toBe('ja');
+		state.bottom.activeLanguage.select('none');
+	});
+
+	it('shows a slot\'s dictionary error line only in that section', () => {
+		const { panel } = makePanel();
+		const session = state.bottom.activeLanguage.current.session;
+		session.setStatus('error', 'offline');
+
+		expect(sectionOf(panel, 'Bottom track').querySelector('.tm-srt-error').textContent).toContain('offline');
+		expect(sectionOf(panel, 'Top track').querySelector('.tm-srt-error').textContent).toBe('');
+	});
+
+	it('sets and resets the bottom timing offset on its own slot', () => {
+		const { panel } = makePanel();
+		const bottom = sectionOf(panel, 'Bottom track');
+		const input = offsetInputOf(bottom);
+		state.bottom.lastCueIndex = 3;
+
+		input.value = '1500';
+		input.dispatchEvent(new Event('change'));
+
+		expect(state.bottom.offsetMs).toBe(1500);
+		expect(state.top.offsetMs).toBe(0);
+		expect(state.bottom.lastCueIndex).toBe(-1);
+
+		buttonOf(bottom, 'Reset timing').click();
+
+		expect(state.bottom.offsetMs).toBe(0);
+		expect(input.value).toBe('0');
+	});
+
+	it('Clear resets only that slot\'s offset', () => {
+		const { panel } = makePanel();
+		state.top.offsetMs = 200;
+		state.bottom.offsetMs = 300;
+
+		buttonOf(sectionOf(panel, 'Bottom track'), 'Clear').click();
+
+		expect(state.bottom.offsetMs).toBe(0);
+		expect(state.top.offsetMs).toBe(200);
 	});
 });

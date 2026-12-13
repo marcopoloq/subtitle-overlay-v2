@@ -3,11 +3,12 @@ import { LookupCache } from './LookupCache.js';
 import { getLanguage, saveLanguageCode } from './registry.js';
 
 /**
- * The top slot's active language and its {session, cache}. Each language keeps its own module, session and cache
+ * A caption slot's active language and its {session, cache}. Each language keeps its own module, session and cache
  * for the whole page life, so switching back does not reload anything. Nothing loads until the session is asked to.
  */
 export class ActiveLanguage {
-	constructor(code, { createCache = (language) => new LookupCache(language) } = {}) {
+	constructor(slotName, code, { createCache = (language) => new LookupCache(language) } = {}) {
+		this.slotName = slotName;
 		this.code = code;
 		this.createCache = createCache;
 		this.entries = new Map();
@@ -57,7 +58,7 @@ export class ActiveLanguage {
 		if (code === this.code) return;
 
 		this.code = code;
-		saveLanguageCode(code);
+		saveLanguageCode(this.slotName, code);
 		this.switchListeners.forEach((listener) => listener(this.current));
 	}
 }

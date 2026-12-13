@@ -1,4 +1,5 @@
 import { LanguageSession } from '../languages/LanguageSession.js';
+import { NoLanguage } from '../languages/NoLanguage.js';
 import { state } from '../state.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCaptions, renderSegments, updateCaptions } from '../captions.js';
@@ -29,6 +30,16 @@ let overlay;
 let player;
 let popup;
 
+/**
+ * Gives a slot an active language with the given session and cache (the only parts the renderer uses).
+ */
+function useLanguage(slot, session, cache = { prefetch: vi.fn() }) {
+	const entry = { session, cache };
+	slot.activeLanguage = { current: entry };
+
+	return entry;
+}
+
 beforeEach(() => {
 	vi.spyOn(console, 'error').mockImplementation(() => {});
 	document.body.replaceChildren();
@@ -36,7 +47,10 @@ beforeEach(() => {
 	state.top.lastCueIndex = -1;
 	state.bottom.cues = [{ start: 1000, end: 2000, text: 'dog' }];
 	state.bottom.lastCueIndex = -1;
-	state.offsetMs = 0;
+	state.top.offsetMs = 0;
+	state.bottom.offsetMs = 0;
+	useLanguage(state.top, new LanguageSession(new NoLanguage()));
+	useLanguage(state.bottom, new LanguageSession(new NoLanguage()));
 
 	popup = { open: vi.fn(), scheduleClose: vi.fn() };
 	player = { currentTime: 1500, getCaptionFrame: () => null };
@@ -47,6 +61,7 @@ beforeEach(() => {
 });
 
 const topCaption = () => overlay.querySelector('.tm-srt-caption-top');
+const bottomCaption = () => overlay.querySelector('.tm-srt-caption-bottom');
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('renderSegments', () => {
@@ -67,17 +82,17 @@ describe('updateCaptions with a language module', () => {
 	it('shows plain text first, then segments once the module has loaded', async () => {
 		const language = makeFakeLanguage();
 		const session = new LanguageSession(language);
-		const interactive = { session, cache: { prefetch: vi.fn(async () => {}) } };
+		const interactive = useLanguage(state.top, session, { prefetch: vi.fn(async () => {}) });
 		session.subscribe(() => {
 			state.top.lastCueIndex = -1;
 		});
 
-		updateCaptions(overlay, player, interactive);
+		updateCaptions(overlay, player);
 		expect(topCaption().textContent).toBe('犬が。');
 		expect(topCaption().querySelector('.tm-srt-word')).toBeNull();
 
 		await flush();
-		updateCaptions(overlay, player, interactive);
+		updateCaptions(overlay, player);
 
 		expect(topCaption().querySelectorAll('.tm-srt-word')).toHaveLength(2);
 		expect(interactive.cache.prefetch).toHaveBeenCalledWith(['犬', 'が', '犬', 'が']);
@@ -86,9 +101,9 @@ describe('updateCaptions with a language module', () => {
 	it('keeps plain text on a failed load and retries on a later cue', async () => {
 		const language = makeFakeLanguage({ loadError: new Error('offline') });
 		const session = new LanguageSession(language);
-		const interactive = { session, cache: { prefetch: vi.fn() } };
+		useLanguage(state.top, session);
 
-		updateCaptions(overlay, player, interactive);
+		updateCaptions(overlay, player);
 		await flush();
 
 		expect(session.status).toBe('error');
@@ -96,65 +111,85 @@ describe('updateCaptions with a language module', () => {
 		expect(topCaption().textContent).toBe('犬が。');
 
 		player.currentTime = 3500;
-		updateCaptions(overlay, player, interactive);
+		updateCaptions(overlay, player);
 
 		expect(language.load).toHaveBeenCalledTimes(2);
 		expect(topCaption().textContent).toBe('next');
 	});
 
-	it('never makes the bottom slot interactive', async () => {
+	it('renders the bottom slot with its own language, independent of the top slot', async () => {
 		const session = new LanguageSession(makeFakeLanguage());
+		const bottom = useLanguage(state.bottom, session);
 		session.ensureLoaded();
 		await flush();
 
-		updateCaptions(overlay, player, { session, cache: { prefetch: vi.fn() } });
+		updateCaptions(overlay, player);
 
-		expect(overlay.querySelector('.tm-srt-caption-bottom').querySelector('.tm-srt-word')).toBeNull();
-		expect(overlay.querySelector('.tm-srt-caption-bottom').textContent).toBe('dog');
+		expect(bottomCaption().querySelectorAll('.tm-srt-word')).toHaveLength(2);
+		expect(topCaption().querySelector('.tm-srt-word')).toBeNull();
+		expect(bottom.cache.prefetch).toHaveBeenCalledWith(['犬', 'が']);
 	});
 
-	it('applies the manual offset to the top slot only', () => {
-		const interactive = { session: new LanguageSession(makeFakeLanguage()), cache: { prefetch: vi.fn() } };
-		state.offsetMs = 1000;
+	it('applies each slot\'s own manual offset', () => {
+		state.top.offsetMs = 1000;
 		player.currentTime = 1500;
 
-		updateCaptions(overlay, player, interactive);
+		updateCaptions(overlay, player);
 
 		expect(topCaption().textContent).toBe('');
-		expect(overlay.querySelector('.tm-srt-caption-bottom').textContent).toBe('dog');
+		expect(bottomCaption().textContent).toBe('dog');
+
+		state.top.offsetMs = 0;
+		state.bottom.offsetMs = 1000;
+		state.top.lastCueIndex = -2;
+		state.bottom.lastCueIndex = -2;
+		updateCaptions(overlay, player);
+
+		expect(topCaption().textContent).toBe('犬が。');
+		expect(bottomCaption().textContent).toBe('');
 	});
 });
 
 describe('word events', () => {
-	it('opens the popup on hover and click and schedules a close on leaving a word', () => {
-		topCaption().appendChild(renderSegments(SEGMENTS));
-		const word = topCaption().querySelector('.tm-srt-word');
+	it.each([['top', state.top], ['bottom', state.bottom]])('opens the popup on hover and click in the %s caption and schedules a close on leaving a word', (name, slot) => {
+		const caption = overlay.querySelector(`.tm-srt-caption-${name}`);
+		caption.appendChild(renderSegments(SEGMENTS));
+		const word = caption.querySelector('.tm-srt-word');
 
 		word.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
 		word.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		word.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
 
-		expect(popup.open.mock.calls).toEqual([[word], [word, true]]);
+		expect(popup.open.mock.calls).toEqual([[word, slot], [word, slot, true]]);
 		expect(popup.scheduleClose).toHaveBeenCalledTimes(1);
 	});
 });
 
-describe('hidden bottom caption', () => {
-	const bottomCaption = () => overlay.querySelector('.tm-srt-caption-bottom');
+describe('bottom caption height', () => {
+	it('reserves two lines while the bottom track has cues, and none without', () => {
+		updateCaptions(overlay, player);
+		expect(bottomCaption().classList.contains('tm-srt-fixed-lines')).toBe(true);
 
+		state.bottom.cues = [];
+		updateCaptions(overlay, player);
+		expect(bottomCaption().classList.contains('tm-srt-fixed-lines')).toBe(false);
+	});
+});
+
+describe('hidden bottom caption', () => {
 	beforeEach(() => {
 		state.isBottomHidden = false;
 	});
 
 	it('hides and shows the bottom caption while the cursor keeps running', () => {
-		updateCaptions(overlay, player, null);
+		updateCaptions(overlay, player);
 		expect(bottomCaption().classList.contains('tm-srt-concealed')).toBe(false);
 		expect(bottomCaption().textContent).toBe('dog');
 
 		state.isBottomHidden = true;
 		player.currentTime = 3500;
 		state.bottom.cues = [...state.bottom.cues, { start: 3000, end: 4000, text: 'cat' }];
-		updateCaptions(overlay, player, null);
+		updateCaptions(overlay, player);
 
 		expect(bottomCaption().classList.contains('tm-srt-concealed')).toBe(true);
 		expect(bottomCaption().textContent).toBe('cat');
@@ -162,7 +197,7 @@ describe('hidden bottom caption', () => {
 		expect(topCaption().classList.contains('tm-srt-reserved')).toBe(true);
 
 		state.isBottomHidden = false;
-		updateCaptions(overlay, player, null);
+		updateCaptions(overlay, player);
 
 		expect(bottomCaption().classList.contains('tm-srt-concealed')).toBe(false);
 		expect(topCaption().classList.contains('tm-srt-reserved')).toBe(true);
@@ -171,7 +206,7 @@ describe('hidden bottom caption', () => {
 	it('survives clearing the slot', () => {
 		state.isBottomHidden = true;
 		state.bottom.cues = [];
-		updateCaptions(overlay, player, null);
+		updateCaptions(overlay, player);
 
 		expect(state.isBottomHidden).toBe(true);
 	});

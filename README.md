@@ -6,15 +6,15 @@ A [Tampermonkey](https://www.tampermonkey.net/) userscript that shows a custom s
 
 ## Features
 
-- Two subtitle slots, so you can show two languages at once.
-  - Only the top slot accepts a custom `.srt` file.
+- Two identical subtitle slots, so you can show two languages at once.
+  - Each accepts a custom `.srt` file and has its own language, font size and timing offset.
 - Works on Netflix, Viki, Youku and iQiyi.
-- Japanese support for the top slot (switchable between None and JP).
+- Japanese support per slot (switchable between None and JP; top defaults to JP, bottom to None).
   - Subtitles are tokenized with [kuromoji](https://github.com/patdx/kuromoji.js), loaded in memory.
   - Hover over a word to look it up with the [Jisho](https://jisho.org/) API. Click to pin the entry.
   - Words are colour-coded by JLPT level.
 - Picks the same subtitle track as on the previous episode.
-- Adjustable font size, vertical position and timing offset. Your font size and language choice are remembered.
+- Adjustable font size, vertical position and timing offset. Each slot's font size and language choice are remembered.
 
 ## Install
 

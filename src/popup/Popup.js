@@ -7,17 +7,17 @@ const POPUP_GAP_PX = 8;
 const CLOSE_DELAY_MS = 150;
 
 /**
- * The dictionary popup of a word. Hovering opens a compact popup; clicking pins a large one with the full entries
+ * The dictionary popup of a word (one shared instance; the slot that owns the open word supplies the cache). Hovering opens a compact popup; clicking pins a large one with the full entries
  * that stays until dismissed. The first open pauses the player (and closing resumes it if it was playing);
  * other words just swap the content.
  */
 export class Popup {
-	constructor({ overlay, player, cache }) {
+	constructor({ overlay, player }) {
 		this.overlay = overlay;
 		this.player = player;
-		this.cache = cache;
 		this.element = null;
 		this.word = null;
+		this.slot = null;
 		this.pinned = false;
 		this.wasPlaying = false;
 		this.lookupId = 0;
@@ -53,6 +53,7 @@ export class Popup {
 		this.element.remove();
 		this.element = null;
 		this.word = null;
+		this.slot = null;
 		this.pinned = false;
 		this.lookupId++;
 
@@ -62,7 +63,17 @@ export class Popup {
 		if (wasPlaying && !keepPaused) this.player.play();
 	}
 
-	open(wordElement, pinned = false) {
+	/**
+	 * Closes the popup only when `slot` owns the open word (a language switch on the other slot leaves it alone).
+	 */
+	closeFor(slot) {
+		if (this.slot === slot) this.close();
+	}
+
+	/**
+	 * Opens the popup for a word of `slot`; the lookup uses that slot's active language cache.
+	 */
+	open(wordElement, slot, pinned = false) {
 		this.cancelScheduledClose();
 		if (this.pinned && !pinned) return Promise.resolve();
 
@@ -74,11 +85,12 @@ export class Popup {
 		}
 
 		this.word = wordElement;
+		this.slot = slot;
 		this.pinned = pinned;
 
 		if (!this.element) this.createElement();
 
-		return this.fill(wordElement, pinned);
+		return this.fill(wordElement, slot.activeLanguage.current.cache, pinned);
 	}
 
 	createElement() {
@@ -92,7 +104,7 @@ export class Popup {
 		this.overlay.appendChild(this.element);
 	}
 
-	async fill(wordElement, pinned) {
+	async fill(wordElement, cache, pinned) {
 		const popup = this.element;
 		const key = wordElement.dataset.lookup;
 		const lookupId = ++this.lookupId;
@@ -104,7 +116,7 @@ export class Popup {
 		let content;
 
 		try {
-			const entries = await this.cache.get(key);
+			const entries = await cache.get(key);
 			content = pinned ? renderFullEntries(key, entries) : renderCompactEntry(key, entries);
 		} catch (error) {
 			content = makeElement('div', 'tm-srt-popup-body', 'Could not look up the word: ' + error.message);

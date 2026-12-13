@@ -110,3 +110,46 @@ Automatically select the same subtitle as on the previous episode.
 - **`x` gate:** works whenever the bottom slot has cues, with or without a top track. `a`/`d`/`w`/`s` keep the top-track gate, so the handler gets a per-action gate. When `x` does nothing, the key is not captured and the site keeps it.
 - **UI:** no panel indicator or button for the hidden state. The hotkey is the only control.
 - **Tests:** unit tests for the language registry entry and `NoLanguage`, font size and language persistence (including unavailable storage), the `x` action and its gate against a fake `Player`, and the dropdown switch (popup closed, cue re-rendered, no dictionary load on None).
+
+### Patch 2
+
+- Move the JLPT words to an import.
+- Make the top and bottom slots identical: one shared code path, same features.
+  - Add a file picker for the bottom slot.
+  - Add a mantual timing adjustment for the bottom slot.
+- Give bottom track a fixed size of 2 lines to prevent text jumping.
+
+### Patch 2 decisions
+
+**Identical slots**
+
+- **Same features:** the bottom slot gets everything the top slot has: language select and error line, timing offset with "Reset timing", font size, Clear, and the hover/click popup. This supersedes the Patch 1 note that the language dropdown is top only, and the top-only interactivity.
+- **Only difference:** the bottom slot alone has a hide key (`x`, `isBottomHidden`, `tm-srt-concealed`). The top slot gets no hide key.
+- **Hotkeys:** `a`/`d`/`w`/`s` stay on the top track, with the offset from `state.top.offsetMs`; `hotkeys.js` does not change. Bottom seek keys are the separate ctrl+asdw item above.
+- **Vertical position:** stays global (`state.bottomPercent`, one field in the panel header, one caption container).
+- **Language:** per slot, with a per-slot storage key. Top defaults to JP, bottom defaults to None. Modules stay shared per code, so the dictionary loads once.
+- **Popup:** one shared `Popup`, with the cache chosen per open (the slot that owns the hovered word). A language switch on a slot closes the popup only if that slot owns the open word.
+- **Offset:** per slot, not persisted.
+- **State:** `state.top` / `state.bottom` gain `name`, `offsetMs` and `activeLanguage`; the global `state.offsetMs` goes away. Functions take the `slot`, not extra parameters.
+
+**Changes**
+
+- `languages/registry.js`: `readLanguageCode(slotName)` / `saveLanguageCode(slotName, code)`, per-slot key and default.
+- `languages/ActiveLanguage.js`: takes the slot name and saves under its key.
+- `state.js`: `makeSlot(name)` adds `name`, `offsetMs`, `activeLanguage`.
+- `captions.js`: `createCaptions` builds both lines in one loop with the same hover/click wiring. `updateSlotCaption(slot, ...)` drops the `interactive` parameter; `updateCaptions` calls it for each slot. Only the bottom concealed toggle stays special.
+- `popup/Popup.js`: the cache is passed per open, and the popup remembers which slot owns the open word.
+- `panel.js`: `createTopSection` and `createBottomSection` become one `createSlotSection(slot, ...)`, with one idle-status constant. `createPanel` loops over the slots.
+- `overlay.js`: one `activeLanguage` per slot, created in a loop. Session-change and switch wiring is written once and resets the cursor of the slot that changed.
+- `app.js`: hotkeys read `state.top.offsetMs`; the header comment is updated.
+- Rebuild `dist/subtitle-overlay-v2.user.js`.
+
+**Tests**
+
+- Update `panel.spec.js`, `captions.spec.js`, `languageSwitch.spec.js`, `popup.spec.js`, `fontSizePersistence.spec.js` and `autoTrack.spec.js` for the new shapes. `hotkeys.spec.js` stays unchanged.
+- Add: bottom language select and per-slot persistence; bottom offset and reset; bottom hover/click opens the popup with the bottom cache; a switch on one slot leaves the other slot's popup open.
+
+### Patch 3
+
+- Add modifier-keybinds do asdw (ctrl+asdw) to navigate bottom track cues.
+- YouTube support.

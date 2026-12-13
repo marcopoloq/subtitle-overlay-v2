@@ -46,6 +46,7 @@ describe('Popup', () => {
 	let cache;
 	let popup;
 	let word;
+	let slot;
 
 	const makeWord = (key) => {
 		const element = document.createElement('span');
@@ -62,7 +63,8 @@ describe('Popup', () => {
 		document.body.appendChild(overlay);
 		player = { isPaused: false, pause: vi.fn(), play: vi.fn() };
 		cache = { get: vi.fn(async () => ENTRIES) };
-		popup = new Popup({ overlay, player, cache });
+		slot = { name: 'top', activeLanguage: { current: { cache } } };
+		popup = new Popup({ overlay, player });
 		word = makeWord('食べる');
 	});
 
@@ -71,7 +73,7 @@ describe('Popup', () => {
 	});
 
 	it('pauses on open and resumes on close only when it was playing', async () => {
-		await popup.open(word);
+		await popup.open(word, slot);
 
 		expect(player.pause).toHaveBeenCalledTimes(1);
 		expect(overlay.querySelector('.tm-srt-popup .tm-srt-popup-title').textContent).toBe('食べる');
@@ -80,26 +82,47 @@ describe('Popup', () => {
 		expect(player.play).toHaveBeenCalledTimes(1);
 
 		player.isPaused = true;
-		await popup.open(word);
+		await popup.open(word, slot);
 		popup.close();
 		expect(player.play).toHaveBeenCalledTimes(1);
 	});
 
 	it('pauses once while moving between words', async () => {
-		await popup.open(word);
-		await popup.open(makeWord('犬'));
+		await popup.open(word, slot);
+		await popup.open(makeWord('犬'), slot);
 
 		expect(player.pause).toHaveBeenCalledTimes(1);
 		expect(cache.get).toHaveBeenCalledWith('犬');
 	});
 
+	it('looks a word up in the cache of the slot that owns it', async () => {
+		const bottomCache = { get: vi.fn(async () => ENTRIES) };
+		const bottomSlot = { name: 'bottom', activeLanguage: { current: { cache: bottomCache } } };
+
+		await popup.open(makeWord('犬'), bottomSlot);
+
+		expect(bottomCache.get).toHaveBeenCalledWith('犬');
+		expect(cache.get).not.toHaveBeenCalled();
+	});
+
+	it('closeFor closes only when that slot owns the open word', async () => {
+		const bottomSlot = { name: 'bottom', activeLanguage: { current: { cache } } };
+		await popup.open(word, slot, true);
+
+		popup.closeFor(bottomSlot);
+		expect(popup.isOpen).toBe(true);
+
+		popup.closeFor(slot);
+		expect(popup.isOpen).toBe(false);
+	});
+
 	it('closes a hover popup after a delay but keeps a pinned one', async () => {
-		await popup.open(word);
+		await popup.open(word, slot);
 		popup.scheduleClose();
 		vi.advanceTimersByTime(200);
 		expect(popup.isOpen).toBe(false);
 
-		await popup.open(word, true);
+		await popup.open(word, slot, true);
 		expect(overlay.querySelector('.tm-srt-popup-large')).not.toBeNull();
 		popup.scheduleClose();
 		vi.advanceTimersByTime(200);
@@ -107,35 +130,35 @@ describe('Popup', () => {
 	});
 
 	it('ignores hover while pinned and unpins with a second click, leaving the player paused', async () => {
-		await popup.open(word, true);
-		await popup.open(makeWord('犬'));
+		await popup.open(word, slot, true);
+		await popup.open(makeWord('犬'), slot);
 		expect(popup.word).toBe(word);
 
-		await popup.open(word, true);
+		await popup.open(word, slot, true);
 		expect(popup.isOpen).toBe(false);
 		expect(player.play).not.toHaveBeenCalled();
 	});
 
 	it('shows an error line when the lookup fails', async () => {
 		cache.get.mockRejectedValue(new Error('rate limited'));
-		await popup.open(word);
+		await popup.open(word, slot);
 
 		expect(overlay.querySelector('.tm-srt-popup').textContent).toContain('Could not look up the word: rate limited');
 	});
 
 	it('closes on Escape and on a press outside', async () => {
 		popup.installDismissal();
-		await popup.open(word);
+		await popup.open(word, slot);
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		expect(popup.isOpen).toBe(false);
 
-		await popup.open(word);
+		await popup.open(word, slot);
 		document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 		expect(popup.isOpen).toBe(false);
 	});
 
 	it('stops pointer events inside the popup from reaching the page', async () => {
-		await popup.open(word);
+		await popup.open(word, slot);
 		const onPage = vi.fn();
 		document.body.addEventListener('click', onPage);
 

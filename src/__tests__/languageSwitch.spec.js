@@ -42,14 +42,17 @@ describe('NoLanguage', () => {
 });
 
 describe('language persistence', () => {
-	it('defaults to JP, restores a saved code and ignores an unknown one', () => {
-		expect(readLanguageCode()).toBe('ja');
+	it('defaults to JP on top and None on the bottom, restores a saved code and ignores an unknown one', () => {
+		expect(readLanguageCode('top')).toBe('ja');
+		expect(readLanguageCode('bottom')).toBe('none');
 
-		saveLanguageCode('none');
-		expect(readLanguageCode()).toBe('none');
+		saveLanguageCode('top', 'none');
+		saveLanguageCode('bottom', 'ja');
+		expect(readLanguageCode('top')).toBe('none');
+		expect(readLanguageCode('bottom')).toBe('ja');
 
-		localStorage.setItem('tm-subtitle-overlay-v2:language', 'xx');
-		expect(readLanguageCode()).toBe('ja');
+		localStorage.setItem('tm-subtitle-overlay-v2:language:top', 'xx');
+		expect(readLanguageCode('top')).toBe('ja');
 	});
 
 	it('falls back to JP without throwing when storage is unavailable', () => {
@@ -60,8 +63,9 @@ describe('language persistence', () => {
 			throw new Error('denied');
 		});
 
-		expect(readLanguageCode()).toBe('ja');
-		expect(() => saveLanguageCode('none')).not.toThrow();
+		expect(readLanguageCode('top')).toBe('ja');
+		expect(readLanguageCode('bottom')).toBe('none');
+		expect(() => saveLanguageCode('top', 'none')).not.toThrow();
 
 		vi.restoreAllMocks();
 	});
@@ -81,7 +85,7 @@ describe('label CSS', () => {
 });
 
 describe('ActiveLanguage', () => {
-	const makeActive = (code) => new ActiveLanguage(code, { createCache: () => ({ get: vi.fn(), prefetch: vi.fn() }) });
+	const makeActive = (code, slotName = 'top') => new ActiveLanguage(slotName, code, { createCache: () => ({ get: vi.fn(), prefetch: vi.fn() }) });
 
 	it('starting on None never builds the dictionary', async () => {
 		const active = makeActive('none');
@@ -107,7 +111,8 @@ describe('ActiveLanguage', () => {
 		active.current.session.ensureLoaded();
 		await flush();
 
-		expect(localStorage.getItem('tm-subtitle-overlay-v2:language')).toBe('ja');
+		expect(localStorage.getItem('tm-subtitle-overlay-v2:language:top')).toBe('ja');
+		expect(localStorage.getItem('tm-subtitle-overlay-v2:language:bottom')).toBeNull();
 		expect(switched).toHaveBeenCalledTimes(3);
 		expect(active.entryOf('none')).toBe(noneEntry);
 		expect(active.current.session.language).toBe(getLanguage('ja'));
@@ -158,15 +163,18 @@ describe('overlay language switch', () => {
 
 	const topCaption = () => document.querySelector('.tm-srt-caption-top');
 	const tick = () => overlayModule.updateOverlay(site);
-	const choose = (code) => {
-		const select = [...document.querySelectorAll('select')].find((element) => element.querySelector('option[value="none"]'));
+	const bottomCaption = () => document.querySelector('.tm-srt-caption-bottom');
+	const choose = (slotName, code) => {
+		const title = slotName === 'top' ? 'Top track' : 'Bottom track';
+		const section = [...document.querySelectorAll('details')].find((details) => details.querySelector('summary').textContent === title);
+		const select = [...section.querySelectorAll('select')].find((element) => element.querySelector('option[value="none"]'));
 		select.value = code;
 		select.dispatchEvent(new Event('change'));
 	};
 
 	it('shows plain text on None without loading the dictionary, then segments after switching to JP', async () => {
-		saveLanguageCode('none');
 		overlayModule.createOverlay(site);
+		choose('top', 'none');
 		tick();
 		await flush();
 		tick();
@@ -175,7 +183,7 @@ describe('overlay language switch', () => {
 		expect(topCaption().querySelector('.tm-srt-word')).toBeNull();
 		expect(buildTokenizer).not.toHaveBeenCalled();
 
-		choose('ja');
+		choose('top', 'ja');
 		tick();
 		await flush();
 		tick();
@@ -194,12 +202,51 @@ describe('overlay language switch', () => {
 		expect(document.querySelector('.tm-srt-popup')).not.toBeNull();
 		expect(player.pause).toHaveBeenCalled();
 
-		choose('none');
+		choose('top', 'none');
 		tick();
 
 		expect(document.querySelector('.tm-srt-popup')).toBeNull();
 		expect(player.play).toHaveBeenCalledTimes(1);
 		expect(topCaption().querySelector('.tm-srt-word')).toBeNull();
 		expect(topCaption().textContent).toBe('犬');
+	});
+
+	it('gives the bottom slot its own language, defaulting to None', async () => {
+		state.bottom.cues = [{ start: 1000, end: 2000, text: '犬' }];
+		overlayModule.createOverlay(site);
+		tick();
+		await flush();
+		tick();
+
+		expect(state.bottom.activeLanguage.code).toBe('none');
+		expect(bottomCaption().querySelector('.tm-srt-word')).toBeNull();
+		expect(topCaption().querySelector('.tm-srt-word')).not.toBeNull();
+
+		choose('bottom', 'ja');
+		tick();
+		await flush();
+		tick();
+
+		expect(bottomCaption().querySelector('.tm-srt-word')).not.toBeNull();
+		expect(localStorage.getItem('tm-subtitle-overlay-v2:language:bottom')).toBe('ja');
+		expect(localStorage.getItem('tm-subtitle-overlay-v2:language:top')).toBeNull();
+		expect(buildTokenizer).toHaveBeenCalledTimes(1);
+	});
+
+	it('closes the popup only when the switched slot owns the open word', async () => {
+		overlayModule.createOverlay(site);
+		tick();
+		await flush();
+		tick();
+		topCaption().querySelector('.tm-srt-word').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(document.querySelector('.tm-srt-popup')).not.toBeNull();
+
+		choose('bottom', 'ja');
+		expect(document.querySelector('.tm-srt-popup')).not.toBeNull();
+		expect(player.play).not.toHaveBeenCalled();
+
+		choose('top', 'none');
+		expect(document.querySelector('.tm-srt-popup')).toBeNull();
+		expect(player.play).toHaveBeenCalledTimes(1);
 	});
 });

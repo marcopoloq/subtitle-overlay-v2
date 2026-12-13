@@ -102,7 +102,7 @@ export function refreshCaptionPosition(container, frameElement, now = performanc
 }
 
 /**
- * Builds the caption container with the top and bottom caption lines; only the top one is interactive:
+ * Builds the caption container with one caption line per slot (top above bottom):
  * hovering a word opens the popup, clicking pins it.
  */
 export function createCaptions(frameElement, popup) {
@@ -110,30 +110,32 @@ export function createCaptions(frameElement, popup) {
 	installPositionTracking();
 	positionCaptions(container, frameElement);
 
-	const top = makeElement('div', 'tm-srt-caption tm-srt-caption-top');
-	const bottom = makeElement('div', 'tm-srt-caption tm-srt-caption-bottom');
+	const lines = { container };
 
-	for (const [slot, caption] of [[state.top, top], [state.bottom, bottom]]) {
+	for (const slot of [state.top, state.bottom]) {
+		const caption = makeElement('div', `tm-srt-caption tm-srt-caption-${slot.name}`);
 		caption.setAttribute('aria-live', 'off');
 		caption.style.fontSize = fontSizeCss(slot);
 		container.appendChild(caption);
+		isolatePointerEvents(caption);
+
+		caption.addEventListener('mouseover', (event) => {
+			const word = event.target.closest('.tm-srt-word');
+			if (word) popup.open(word, slot);
+		});
+		caption.addEventListener('mouseout', (event) => {
+			const word = event.target.closest('.tm-srt-word');
+			if (word && !word.contains(event.relatedTarget)) popup.scheduleClose();
+		});
+		caption.addEventListener('click', (event) => {
+			const word = event.target.closest('.tm-srt-word');
+			if (word) popup.open(word, slot, true);
+		});
+
+		lines[slot.name] = caption;
 	}
 
-	isolatePointerEvents(top);
-	top.addEventListener('mouseover', (event) => {
-		const word = event.target.closest('.tm-srt-word');
-		if (word) popup.open(word);
-	});
-	top.addEventListener('mouseout', (event) => {
-		const word = event.target.closest('.tm-srt-word');
-		if (word && !word.contains(event.relatedTarget)) popup.scheduleClose();
-	});
-	top.addEventListener('click', (event) => {
-		const word = event.target.closest('.tm-srt-word');
-		if (word) popup.open(word, true);
-	});
-
-	return { container, top, bottom };
+	return lines;
 }
 
 /**
@@ -156,10 +158,10 @@ async function prefetchUpcomingLookups({ session, cache }, cues, timeMs, offsetM
 }
 
 /**
- * Shows the active cue of one slot as plain text; the reserved class keeps a line free (`isReserving`: the other slot has cues).
- * The interactive slot (top) swaps in segments once the language module is loaded and starts loading it otherwise.
+ * Shows the active cue of one slot as plain text, then as segments once its language module is loaded (starting the load otherwise).
+ * The reserved class keeps a line free (`isReserving`: the other slot has cues).
  */
-function updateSlotCaption(slot, isReserving, caption, timeMs, offsetMs, interactive) {
+function updateSlotCaption(slot, isReserving, caption, timeMs) {
 	caption.classList.toggle('tm-srt-reserved', isReserving);
 
 	if (!slot.cues.length || !Number.isFinite(timeMs)) {
@@ -168,30 +170,32 @@ function updateSlotCaption(slot, isReserving, caption, timeMs, offsetMs, interac
 		return;
 	}
 
-	const index = findCueIndex(slot.cues, timeMs, offsetMs);
+	const index = findCueIndex(slot.cues, timeMs, slot.offsetMs);
 
 	if (index === slot.lastCueIndex) return;
 
 	slot.lastCueIndex = index;
 	caption.textContent = index >= 0 ? slot.cues[index].text : '';
 
-	if (!interactive) return;
+	const active = slot.activeLanguage.current;
 
-	interactive.session.ensureLoaded();
-	if (!interactive.session.isReady) return;
+	active.session.ensureLoaded();
+	if (!active.session.isReady) return;
 
-	if (index >= 0) caption.replaceChildren(renderSegments(getSegments(interactive.session.language, slot.cues[index])));
-	prefetchUpcomingLookups(interactive, slot.cues, timeMs, offsetMs);
+	if (index >= 0) caption.replaceChildren(renderSegments(getSegments(active.session.language, slot.cues[index])));
+	prefetchUpcomingLookups(active, slot.cues, timeMs, slot.offsetMs);
 }
 
 /**
- * Refreshes both captions for the player's current time (ms). `interactive` is {session, cache} for the top slot.
+ * Refreshes both captions for the player's current time (ms).
  */
-export function updateCaptions(overlay, player, interactive) {
+export function updateCaptions(overlay, player) {
 	refreshCaptionPosition($('.tm-srt-captions', overlay), player.getCaptionFrame());
-	updateSlotCaption(state.top, state.bottom.cues.length > 0, $('.tm-srt-caption-top', overlay), player.currentTime, state.offsetMs, interactive);
+	updateSlotCaption(state.top, state.bottom.cues.length > 0, $('.tm-srt-caption-top', overlay), player.currentTime);
 	const bottomCaption = $('.tm-srt-caption-bottom', overlay);
 	// Concealed, not removed, so the top caption keeps its position.
 	bottomCaption.classList.toggle('tm-srt-concealed', state.isBottomHidden);
-	updateSlotCaption(state.bottom, state.top.cues.length > 0, bottomCaption, player.currentTime, 0, null);
+	// Always two lines tall so a one- or two-line cue doesn't make the text jump.
+	bottomCaption.classList.toggle('tm-srt-fixed-lines', state.bottom.cues.length > 0);
+	updateSlotCaption(state.bottom, state.top.cues.length > 0, bottomCaption, player.currentTime);
 }
