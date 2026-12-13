@@ -9,7 +9,7 @@ import { fontSizeCss, positionCaptions } from './captions.js';
 
 const PANEL_ID = 'tm-external-srt-panel';
 const TOP_IDLE_STATUS = 'Choose an SRT file or a streaming track to begin.';
-const BOTTOM_IDLE_STATUS = 'Choose a streaming track to begin.';
+const BOTTOM_IDLE_STATUS = 'Choose an SRT file or a streaming track to begin.';
 
 function makeButton(text, className = '') {
 	const button = makeElement('button', className, text);
@@ -109,6 +109,35 @@ async function loadTrack({ source, siteName, select, slot, caption, status }) {
 }
 
 /**
+ * Builds the local .srt file picker of a slot; picking a file loads its cues and unselects the track select.
+ */
+function makeFileTrack({ slot, caption, status, trackSelect }) {
+	const label = makeElement('label', '', 'Choose subtitle file (.srt)');
+	const input = makeElement('input');
+	input.type = 'file';
+	input.accept = '.srt,text/plain';
+	label.appendChild(input);
+
+	input.addEventListener('change', async () => {
+		const file = input.files && input.files[0];
+		if (!file) return;
+
+		trackSelect.value = '';
+
+		try {
+			setSlotCues(slot, parseSrt(await file.text()), file.name);
+			status.textContent = slot.cues.length ? `${file.name} — ${slot.cues.length} cues loaded.` : `No valid subtitle cues found in ${file.name}.`;
+		} catch (error) {
+			status.textContent = 'Could not read the file: ' + error.message;
+		}
+
+		if (!slot.cues.length) caption.textContent = '';
+	});
+
+	return { label, input };
+}
+
+/**
  * Vertical position is global: it moves both tracks.
  */
 function createPositionField(captionsContainer, player) {
@@ -137,14 +166,10 @@ function createPositionField(captionsContainer, player) {
 function createTopSection({ source, siteName, captions, activeLanguage }) {
 	const section = makeSection('Top track');
 
-	const fileLabel = makeElement('label', '', 'Choose subtitle file (.srt)');
-	const fileInput = makeElement('input');
-	fileInput.type = 'file';
-	fileInput.accept = '.srt,text/plain';
-	fileLabel.appendChild(fileInput);
-	section.appendChild(fileLabel);
-
 	const track = makeTrackSelect('Or choose a subtitle track', source);
+	const status = makeElement('div', 'tm-srt-status', TOP_IDLE_STATUS);
+	const file = makeFileTrack({ slot: state.top, caption: captions.top, status, trackSelect: track.select });
+	section.appendChild(file.label);
 	section.appendChild(track.label);
 
 	const languageLabel = makeElement('label', '', 'Language support');
@@ -167,7 +192,6 @@ function createTopSection({ source, siteName, captions, activeLanguage }) {
 	const clearButton = makeButton('Clear');
 	section.appendChild(clearButton);
 
-	const status = makeElement('div', 'tm-srt-status', TOP_IDLE_STATUS);
 	section.appendChild(status);
 
 	const languageError = makeElement('div', 'tm-srt-error');
@@ -191,31 +215,15 @@ function createTopSection({ source, siteName, captions, activeLanguage }) {
 	});
 	resetButton.addEventListener('click', () => setOffset(0));
 
-	fileInput.addEventListener('change', async () => {
-		const file = fileInput.files && fileInput.files[0];
-		if (!file) return;
-
-		track.select.value = '';
-
-		try {
-			setSlotCues(state.top, parseSrt(await file.text()), file.name);
-			status.textContent = state.top.cues.length ? `${file.name} — ${state.top.cues.length} cues loaded.` : `No valid subtitle cues found in ${file.name}.`;
-		} catch (error) {
-			status.textContent = 'Could not read the file: ' + error.message;
-		}
-
-		if (!state.top.cues.length) captions.top.textContent = '';
-	});
-
 	track.select.addEventListener('change', () => {
-		fileInput.value = '';
+		file.input.value = '';
 		loadTrack({ source, siteName, select: track.select, slot: state.top, caption: captions.top, status });
 	});
 
 	function clear() {
 		clearSlot(state.top);
 		captions.top.textContent = '';
-		fileInput.value = '';
+		file.input.value = '';
 		track.select.value = '';
 		status.textContent = TOP_IDLE_STATUS;
 		setOffset(0);
@@ -233,12 +241,15 @@ function createTopSection({ source, siteName, captions, activeLanguage }) {
 }
 
 /**
- * Bottom track section: site tracks only.
+ * Bottom track section: a local SRT file or a site track.
  */
 function createBottomSection({ source, siteName, captions }) {
 	const section = makeSection('Bottom track');
 
-	const track = makeTrackSelect('Choose a subtitle track', source);
+	const track = makeTrackSelect('Or choose a subtitle track', source);
+	const status = makeElement('div', 'tm-srt-status', BOTTOM_IDLE_STATUS);
+	const file = makeFileTrack({ slot: state.bottom, caption: captions.bottom, status, trackSelect: track.select });
+	section.appendChild(file.label);
 	section.appendChild(track.label);
 
 	const font = makeNumberField('Font size (vw)', { min: 1, max: 4, step: 0.1, value: state.bottom.fontSizeVw });
@@ -247,14 +258,17 @@ function createBottomSection({ source, siteName, captions }) {
 	const clearButton = makeButton('Clear');
 	section.appendChild(clearButton);
 
-	const status = makeElement('div', 'tm-srt-status', BOTTOM_IDLE_STATUS);
 	section.appendChild(status);
 
-	track.select.addEventListener('change', () => loadTrack({ source, siteName, select: track.select, slot: state.bottom, caption: captions.bottom, status }));
+	track.select.addEventListener('change', () => {
+		file.input.value = '';
+		loadTrack({ source, siteName, select: track.select, slot: state.bottom, caption: captions.bottom, status });
+	});
 
 	function clear() {
 		clearSlot(state.bottom);
 		captions.bottom.textContent = '';
+		file.input.value = '';
 		track.select.value = '';
 		status.textContent = BOTTOM_IDLE_STATUS;
 	}

@@ -1,0 +1,106 @@
+import { clearSlot } from '../subtitles/slots.js';
+import { createPanel } from '../panel.js';
+import { state } from '../state.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const SRT = '1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nWorld\n';
+
+function makeFile(content, name) {
+	return { name, text: () => Promise.resolve(content) };
+}
+
+function makePanel() {
+	const source = { getTracks: () => [{ label: 'English', url: 'u', lang: 'en' }], getVideoId: () => 'v1', loadCues: vi.fn() };
+	const captions = { container: document.createElement('div'), top: document.createElement('div'), bottom: document.createElement('div') };
+	const site = { name: 'Site', source, player: { getCaptionFrame: () => null } };
+	const activeLanguage = { code: 'none', select: vi.fn() };
+	const built = createPanel({ site, captions, activeLanguage });
+
+	return { ...built, captions, source };
+}
+
+function sectionOf(panel, title) {
+	return [...panel.querySelectorAll('details')].find((details) => details.querySelector('summary').textContent === title);
+}
+
+function pickFile(section, file) {
+	const input = section.querySelector('input[type=file]');
+	Object.defineProperty(input, 'files', { value: [file], configurable: true });
+	input.dispatchEvent(new Event('change'));
+
+	return input;
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+describe('panel local file pickers', () => {
+	beforeEach(() => {
+		clearSlot(state.top);
+		clearSlot(state.bottom);
+	});
+
+	it('loads a local file into the bottom slot and reports the status', async () => {
+		const { panel } = makePanel();
+		const bottom = sectionOf(panel, 'Bottom track');
+
+		pickFile(bottom, makeFile(SRT, 'b.srt'));
+		await flush();
+
+		expect(state.bottom.cues).toHaveLength(2);
+		expect(state.top.cues).toHaveLength(0);
+		expect(bottom.querySelector('.tm-srt-status').textContent).toBe('b.srt — 2 cues loaded.');
+	});
+
+	it('reports a file without cues and clears the bottom caption', async () => {
+		const { panel, captions } = makePanel();
+		const bottom = sectionOf(panel, 'Bottom track');
+		captions.bottom.textContent = 'old';
+
+		pickFile(bottom, makeFile('nonsense', 'bad.srt'));
+		await flush();
+
+		expect(bottom.querySelector('.tm-srt-status').textContent).toBe('No valid subtitle cues found in bad.srt.');
+		expect(captions.bottom.textContent).toBe('');
+	});
+
+	it('still loads a local file into the top slot', async () => {
+		const { panel } = makePanel();
+		const top = sectionOf(panel, 'Top track');
+
+		pickFile(top, makeFile(SRT, 't.srt'));
+		await flush();
+
+		expect(state.top.cues).toHaveLength(2);
+		expect(state.bottom.cues).toHaveLength(0);
+		expect(top.querySelector('.tm-srt-status').textContent).toBe('t.srt — 2 cues loaded.');
+	});
+
+	it.each(['Top track', 'Bottom track'])('picking a track clears the file input in %s', async (title) => {
+		const { panel, source } = makePanel();
+		source.loadCues.mockResolvedValue([]);
+		const section = sectionOf(panel, title);
+		const input = pickFile(section, makeFile(SRT, 'x.srt'));
+		await flush();
+		const value = vi.spyOn(input, 'value', 'set');
+
+		const select = section.querySelector('select');
+		select.value = '0';
+		select.dispatchEvent(new Event('change'));
+
+		expect(value).toHaveBeenCalledWith('');
+	});
+
+	it.each(['Top track', 'Bottom track'])('Clear resets the file input and slot in %s', async (title) => {
+		const { panel } = makePanel();
+		const section = sectionOf(panel, title);
+		const input = pickFile(section, makeFile(SRT, 'x.srt'));
+		await flush();
+		const value = vi.spyOn(input, 'value', 'set');
+
+		[...section.querySelectorAll('button')].find((button) => button.textContent === 'Clear').click();
+
+		expect(value).toHaveBeenCalledWith('');
+		expect(state.top.cues).toHaveLength(0);
+		expect(state.bottom.cues).toHaveLength(0);
+	});
+});

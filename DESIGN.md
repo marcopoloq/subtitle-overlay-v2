@@ -79,7 +79,7 @@ Automatically select the same subtitle as on the previous episode.
 - **Scope:** carry-over only.
 - **Remembered choice:** when a site track is picked in a slot, its `label` is saved for that slot. A video's tracks are matched by exact label (not `url`, which differs per episode, and not `lang`, which may be detected late).
 - **Persistence:** `localStorage`, one key per slot, per origin, so each site keeps its own. It survives reloads, so the first video after a reload is also auto-selected.
-- **Top slot:** a local `.srt` file is never saved. Loading one leaves the saved top track as it was.
+- **Local file:** a local `.srt` file is never saved. Loading one leaves the slot's saved track as it was.
 - **Clear:** pressing Clear on a slot forgets that slot's saved label. The automatic clear on an episode switch does not.
 - **Applying:** once per video per slot, as soon as a track with the saved label appears. A manual pick or Clear on that slot stops it for that video. The slots are independent.
 
