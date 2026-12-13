@@ -1,0 +1,26 @@
+// ==UserScript==
+// @name         Subtitle Overlay v2
+// @namespace    https://github.com/marcopoloq/subtitle-overlay-v2
+// @version      2.0.0
+// @author       marcopoloq
+// @license      MIT
+// @homepageURL  https://github.com/marcopoloq/subtitle-overlay-v2
+// @supportURL   https://github.com/marcopoloq/subtitle-overlay-v2/issues
+// @description  Display a local SRT or site subtitle tracks over Netflix, Viki, iQiyi and Youku, synchronized to playback.
+// @match        https://www.netflix.com/*
+// @match        https://www.viki.com/*
+// @match        https://www.iq.com/*
+// @match        https://www.iqiyi.com/*
+// @match        https://v.youku.com/*
+// @match        https://www.youku.tv/*
+// @run-at       document-start
+// @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
+// @connect      jisho.org
+// @connect      cdn.jsdelivr.net
+// @connect      iq.com
+// @connect      iqiyi.com
+// @connect      youku.com
+// @connect      youku.tv
+// @connect      ykimg.com
+// ==/UserScript==

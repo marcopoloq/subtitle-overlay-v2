@@ -1,0 +1,72 @@
+# Subtitle Overlay v2
+
+A [Tampermonkey](https://www.tampermonkey.net/) userscript that shows a custom subtitle overlay on video players. It supports Netflix, Viki, Youku and iQiyi, with Japanese dictionary lookup.
+
+> This project was written with AI assistance. It was inspired by the Language Reactor plugin and a [Greasy Fork script](https://greasyfork.org/scripts/26654).
+
+## Features
+
+- Two subtitle slots, so you can show two languages at once.
+  - Only the top slot accepts a custom `.srt` file.
+- Works on Netflix, Viki, Youku and iQiyi.
+- Japanese support for the top slot (switchable between None and JP).
+  - Subtitles are tokenized with [kuromoji](https://github.com/patdx/kuromoji.js), loaded in memory.
+  - Hover over a word to look it up with the [Jisho](https://jisho.org/) API. Click to pin the entry.
+  - Words are colour-coded by JLPT level.
+- Picks the same subtitle track as on the previous episode.
+- Adjustable font size, vertical position and timing offset. Your font size and language choice are remembered.
+
+## Install
+
+1. Install Tampermonkey.
+2. Build the script (see below), then copy `dist/subtitle-overlay-v2.user.js` into a new Tampermonkey script.
+
+## Hotkeys
+
+They are active when a top track is loaded.
+
+| Key | Action                    |
+| --- | ------------------------- |
+| `a` | Previous cue              |
+| `d` | Next cue                  |
+| `w` | Restart current cue       |
+| `s` | Pause / resume            |
+| `x` | Hide / show bottom track  |
+
+`x` works whenever the bottom track has cues.
+
+## Development
+
+```sh
+npm install
+npm run build      # minified userscript in dist/
+npm run build:dev  # unminified, easier to read
+npm run dev        # dev harness with a fake video
+npm test
+```
+
+## Privacy and network access
+
+The script only displays subtitles that the site already serves to you. It doesn't download or redistribute video. It makes these requests:
+
+- the site's own subtitle files (`@connect` entries for iQiyi, Youku and so on)
+- `jisho.org` for dictionary lookups
+- `cdn.jsdelivr.net` for the kuromoji dictionary, cached in IndexedDB
+
+Settings are stored in `localStorage`, per site. Nothing is sent to any server of mine.
+
+## Disclaimer
+
+This project isn't affiliated with Netflix, Viki, Youku, iQiyi or Jisho. Use it according to each site's terms of service.
+
+## Credits
+
+- [kuromoji.js](https://github.com/patdx/kuromoji.js) for tokenizing
+- [Jisho](https://jisho.org/) for dictionary data
+- JLPT word lists from a public labeling list
+
+See [DESIGN.md](DESIGN.md) for the design decisions behind each part.
+
+## License
+
+[MIT](LICENSE)

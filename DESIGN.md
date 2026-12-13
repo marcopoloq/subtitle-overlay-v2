@@ -1,0 +1,112 @@
+# Design notes
+
+Historical design decisions for each part of the script.
+
+## Part 1: Set up file structure.
+
+1. A function that takes an SRT file to display. This is the same for all players.
+2. A collection of all hotkeys. This is the same for all players.
+3. The player, a parent class each site inherits from. It must support the controls from (2).
+   - 3b. Each player: currently Netflix, Viki, Youku and iQiyi.
+4. Fetching subtitles, which differs per player. The result is a normalized subtitle that (1) can use.
+   - 4b. Each site uses a completely different way of fetching subtitles, and a different subtitle format.
+   - 4c. Add parsers for each subtitle format that turns them into a `{start, end, text}` format.
+
+### Part 1 decisions
+
+- **Player and fetching:** separate per site.
+  - A `Player` subclass covers seek, play, pause, the video element and the caption mount point.
+  - A `SubtitleSource` covers track discovery, fetching and parsing.
+  - A hostname registry pairs them.
+- **Normalized subtitle:** parsed cues `{start, end, text}` in ms.
+  - Each source parses its own format (VTT/TTML, Viki, ASS, iQiyi XML).
+  - An SRT parser turns local `.srt` files into the same shape.
+  - Function (1) takes cues.
+- **Hotkeys:** four keys.
+
+  | Key | Action              |
+  | --- | ------------------- |
+  | `a` | Previous cue        |
+  | `d` | Next cue            |
+  | `w` | Restart current cue |
+  | `s` | Pause / resume      |
+
+  They are a declarative key-to-action map run against the `Player` API, and are only active when a top track is loaded. No remapping.
+- **Build:** Vite, one bundled userscript, `header.txt`, dev harness with fake video, with `build:subtitle-overlay-v2` and `dev:subtitle-overlay-v2` npm scripts.
+- **UI scope:** cue rendering (top and bottom slots), file and track picker, vertical position, font size. The Japanese tokenizing, popup, JLPT colours and timing offset are left for Part 2.
+- **Tests:** unit tests for the SRT parser, each source's format parser (with fixtures), active-cue lookup and the hotkey map against a fake `Player`. Site hooks (Netflix manifest, Youku/iQiyi capture) are checked manually in the dev harness.
+- **Captured-site helper:** the shared helper (Youku/iQiyi) is ported as-is (see 4c).
+
+---
+
+## Part 2: Japanese dictionary and learning
+
+1. The dictionary labels words by colour.
+2. Lookup by mouseover.
+
+More languages will be added later, so everything language-specific sits behind one seam.
+
+### Part 2 decisions
+
+- **Scope:** Tokenizing, label colours, hover lookup, click-to-pin with full entries, ruby and the manual timing offset. The One Piece second-half toggle is dropped.
+- **Language module:** a `Language` base class with a `JapaneseLanguage` subclass and a registry keyed by language code (`{ ja: JapaneseLanguage }`), the same pattern as `Player` / `SubtitleSource`. A module bundles `load()`, `tokenize(text)`, its label list and `lookup(key)`.
+- **Active language:** one at a time, a hard-coded `ACTIVE_LANGUAGE = 'ja'`. Core only asks the registry for it. The dropdown and persistence come with the second language. It is not the same as a track's detected language (`detectLanguage()`), which plays no part here.
+- **Interactive text:** top slot only, with no language check. If the top track is not in the active language the segments are the user's problem.
+- **Labels:** the module declares an ordered `[{key, name, color}]` list (JLPT N5..N1 plus `unlisted` for Japanese).
+  - Segments are `{text, interactive, lookup, label, reading}` with `label: key | null`.
+  - Core builds the CSS from the list (there is no legend in the panel) and never mentions JLPT.
+- **Lookup:** `lookup(key)` returns the normalized `[{word, reading, meanings: [{partOfSpeech, glosses[]}]}]`.
+  - Core owns the compact and pinned popup rendering, the pause-on-open behaviour and the cache (memory + IndexedDB, keyed by language + lookup key).
+  - The module owns fetching, rate limit and prefetch budget (Jisho for Japanese).
+- **Loading:** cues render as plain text first. `load()` runs in the background and the current and later cues re-render with segments when it resolves.
+  - A failed load leaves plain text, shows an error line in the panel and retries on a later cue.
+  - Playback and hotkeys never depend on the module.
+- **Data:** the kuromoji dictionary is fetched at runtime from the pinned jsDelivr URL and cached in IndexedDB, as in v1. The JLPT word lists are bundled. A module's `load()` may fetch and cache its own data.
+- **Timing offset:** manual, in ms, for the top slot only (local file or site track).
+  - The bottom slot is never shifted.
+  - It resets to 0 when the top track is cleared, including on an episode switch.
+  - Hotkey seek targets include it.
+- **Tests:** unit tests with the dictionary and network faked: segment/label building, JLPT index, ruby, the Jisho-to-normalized mapper, lookup cache and rate budget, offset in cue lookup, and the renderer and popup against a fake `Language`. The real dictionary load and live Jisho calls are checked manually in the dev harness.
+
+---
+
+## Part 3: Auto track
+
+Automatically select the same subtitle as on the previous episode.
+
+### Part 3 decisions
+
+- **Scope:** carry-over only.
+- **Remembered choice:** when a site track is picked in a slot, its `label` is saved for that slot. A video's tracks are matched by exact label (not `url`, which differs per episode, and not `lang`, which may be detected late).
+- **Persistence:** `localStorage`, one key per slot, per origin, so each site keeps its own. It survives reloads, so the first video after a reload is also auto-selected.
+- **Top slot:** a local `.srt` file is never saved. Loading one leaves the saved top track as it was.
+- **Clear:** pressing Clear on a slot forgets that slot's saved label. The automatic clear on an episode switch does not.
+- **Applying:** once per video per slot, as soon as a track with the saved label appears. A manual pick or Clear on that slot stops it for that video. The slots are independent.
+
+---
+
+## Patch 1
+
+- Add a dropdown to select the language support for the top track. Current options are None and JP.
+- Save subtitle size to local storage so it persists through reloads.
+- Add a hotkey to hide and show the bottom track. The top track is always shown.
+
+### Patch 1 decisions
+
+- **Supersedes** the Part 2 note that the dropdown and persistence wait for the second language. The hard-coded `ACTIVE_LANGUAGE` goes away.
+- **Language dropdown:** in the Top track section, options None and JP. It sets the active language for the top slot only. It is not a track's detected language.
+- **None:** cues render as plain text, with no tokenizing, hover or click. The kuromoji dictionary is not fetched until JP is first selected, and the panel error line stays empty.
+- **Representation:** a null-object `NoLanguage` registered as `none` next to `ja` (`{ none: NoLanguage, ja: JapaneseLanguage }`), with empty `labels`, identity `tokenize` and empty `lookup`.
+  - Core never branches on "no language".
+  - One module instance per code is kept, so switching back to JP does not reload it.
+  - The session and lookup cache follow the active module.
+  - The label CSS is built from the union of all registered languages' labels, so JP colours exist after a switch from None.
+- **Persistence:** the choice is saved in `localStorage`, one key, per origin. The default on first run is JP.
+- **Switching:** the current cue re-renders at once. A pinned popup is closed (resuming playback as a normal close does) when you switch.
+- **Font size:** both slots save their size in `localStorage`, one key per slot, per origin, and restore it on load (clamped to 1–4 vw as today).
+- **Hide bottom track:** the `x` key toggles it.
+  - It is a view flag only, so the cues, cursor and auto track keep running while hidden.
+  - The flag is session-only: it survives Clear, episode switches and auto track, and resets on reload.
+- **`x` gate:** works whenever the bottom slot has cues, with or without a top track. `a`/`d`/`w`/`s` keep the top-track gate, so the handler gets a per-action gate. When `x` does nothing, the key is not captured and the site keeps it.
+- **UI:** no panel indicator or button for the hidden state. The hotkey is the only control.
+- **Tests:** unit tests for the language registry entry and `NoLanguage`, font size and language persistence (including unavailable storage), the `x` action and its gate against a fake `Player`, and the dropdown switch (popup closed, cue re-rendered, no dictionary load on None).

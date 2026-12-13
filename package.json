@@ -1,0 +1,24 @@
+{
+	"name": "subtitle-overlay-v2",
+	"version": "2.0.0",
+	"description": "Tampermonkey userscript with a custom subtitle overlay for Netflix, Viki, Youku and iQiyi, with Japanese dictionary lookup.",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/marcopoloq/subtitle-overlay-v2.git"
+	},
+	"scripts": {
+		"build": "vite build",
+		"build:dev": "vite build --mode development",
+		"dev": "vite --config dev/vite.config.js",
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"@patdx/kuromoji": "1.0.4",
+		"jsdom": "^30.0.1",
+		"vite": "^8.0.8",
+		"vitest": "^5.0.3"
+	}
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Subtitle overlay v2 dev</title>
+<body style="margin:0;background:#234">
+	<video id="video" style="width:100%;height:90vh"></video>
+	<button id="play">Play / Pause</button>
+	<input id="seek" type="range" min="0" max="30" step="0.1" value="0" style="width:70%">
+	<script type="module">
+		import { start } from '../src/app.js';
+		import { NetflixPlayer } from '../src/players/NetflixPlayer.js';
+		import { NetflixSource } from '../src/sources/NetflixSource.js';
+
+		// GM_xmlhttpRequest stand-in for the captured sites' fallback fetch.
+		window.GM_xmlhttpRequest = ({ url, responseType, onload, onerror }) => {
+			fetch(url)
+				.then(async (response) => onload({ status: response.status, response: await (responseType === 'arraybuffer' ? response.arrayBuffer() : response.text()) }))
+				.catch(onerror);
+		};
+
+		// A <video> without media never advances currentTime, so give it a clock.
+		const video = document.getElementById('video');
+		let time = 0;
+		let startedAt = null;
+		const now = () => performance.now() / 1000;
+
+		Object.defineProperties(video, {
+			currentTime: { get: () => startedAt === null ? time : time + now() - startedAt, set: (value) => {
+				time = value; if (startedAt !== null) startedAt = now();
+			} },
+			paused: { get: () => startedAt === null },
+		});
+		video.play = async () => {
+			startedAt = now();
+		};
+		video.pause = () => {
+			time = video.currentTime; startedAt = null;
+		};
+
+		// Stand-in for the Netflix player API that NetflixPlayer seeks and pauses through (milliseconds).
+		const fakePlayer = {
+			seek: (ms) => {
+				video.currentTime = ms / 1000;
+			},
+			play: () => video.play(),
+			pause: () => video.pause(),
+			getCurrentTime: () => video.currentTime * 1000,
+		};
+		window.netflix = {
+			appContext: { state: { playerApp: { getAPI: () => ({ videoPlayer: {
+				getAllPlayerSessionIds: () => ['dev'],
+				getVideoPlayerBySessionId: () => fakePlayer,
+			} }) } } },
+		};
+
+		document.getElementById('play').onclick = () => video.paused ? video.play() : video.pause();
+		const seek = document.getElementById('seek');
+		seek.oninput = () => {
+			video.currentTime = Number(seek.value);
+		};
+		setInterval(() => {
+			if (!seek.matches(':active')) {
+				seek.value = video.currentTime;
+			}
+		}, 100);
+
+		// The Netflix manifest hook is not installed here; register the sample tracks directly.
+		const source = new NetflixSource();
+		source.setTracks('dev', [
+			{ lang: 'en', label: 'English (sample)', url: new URL('./sample-en.vtt', import.meta.url).href },
+			{ lang: 'ja', label: 'Japanese (sample)', url: new URL('./sample-ja.srt', import.meta.url).href },
+		]);
+		start({ name: 'Dev', player: new NetflixPlayer(), source });
+
+		video.play();
+	</script>
+</body>
