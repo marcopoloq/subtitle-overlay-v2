@@ -1,8 +1,11 @@
+import { createLibraryStore } from './core/db.js';
 import { IqiyiSource } from './sources/IqiyiSource.js';
 import { NetflixPlayer } from './players/NetflixPlayer.js';
 import { NetflixSource } from './sources/NetflixSource.js';
 import { Player } from './players/Player.js';
+import { SubtitleLibrary } from './library/SubtitleLibrary.js';
 import { VikiSource } from './sources/VikiSource.js';
+import { withLibrary } from './library/withLibrary.js';
 import { YoukuSource } from './sources/YoukuSource.js';
 
 /**
@@ -27,5 +30,6 @@ export function createSite(hostname) {
 	}
 
 	const { name, Player: SitePlayer, Source } = match;
-	return { name, player: new SitePlayer(), source: new Source() };
+	const source = withLibrary(new Source(), new SubtitleLibrary(createLibraryStore()), name.toLowerCase());
+	return { name, player: new SitePlayer(), source };
 }

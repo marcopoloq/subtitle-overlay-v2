@@ -52,3 +52,47 @@ export function createIndexedDbStore(storeName) {
 		put: (key, value) => run('readwrite', (store) => store.put(value, key)),
 	};
 }
+
+const LIBRARY_DB_NAME = 'tm-subtitle-library';
+const LIBRARY_DB_VERSION = 1;
+
+/**
+ * Opens the downloader's subtitle database read-only; null when it does not exist yet.
+ */
+function openLibraryDatabase() {
+	return new Promise((resolve) => {
+		const request = indexedDB.open(LIBRARY_DB_NAME, LIBRARY_DB_VERSION);
+
+		request.onupgradeneeded = () => request.transaction.abort();
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => resolve(null);
+		request.onblocked = () => resolve(null);
+	});
+}
+
+/**
+ * Read-only access to the downloader's `subtitles` store; a missing database or store reads as empty.
+ */
+export function createLibraryStore() {
+	return {
+		async getAllFromIndex(indexName, key) {
+			const database = await openLibraryDatabase();
+			if (!database) return [];
+
+			try {
+				return await new Promise((resolve, reject) => {
+					const transaction = database.transaction('subtitles', 'readonly');
+					const request = transaction.objectStore('subtitles').index(indexName).getAll(key);
+
+					request.onsuccess = () => resolve(request.result);
+					transaction.onerror = () => reject(transaction.error);
+					transaction.onabort = () => reject(transaction.error || new Error('IndexedDB transaction aborted'));
+				});
+			} catch {
+				return [];
+			} finally {
+				database.close();
+			}
+		},
+	};
+}

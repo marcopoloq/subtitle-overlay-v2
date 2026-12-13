@@ -24,6 +24,15 @@ export class SubtitleSource {
 		return '';
 	}
 
+	/**
+	 * Identity of the current episode for the subtitle library: {videoId}, '' when the page has no stable id.
+	 */
+	getEpisodeInfo() {
+		const videoId = this.getVideoId();
+
+		return { videoId: videoId === 'current' ? '' : videoId };
+	}
+
 	getTracks() {
 		return this.videoTracks[this.getVideoId()] || NO_TRACKS;
 	}

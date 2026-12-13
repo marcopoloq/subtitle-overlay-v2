@@ -124,6 +124,13 @@ export class NetflixSource extends SubtitleSource {
 		return candidateIds.find((id) => id && this.videoTracks[id]) || '';
 	}
 
+	/**
+	 * The watch id in the URL, which stays the same whichever id the manifest uses.
+	 */
+	getEpisodeInfo() {
+		return { videoId: location.pathname.split('/').pop() };
+	}
+
 	falcorMovieId(videoId) {
 		try {
 			return String(getPageWindow().netflix.falcorCache.videos[videoId].current.value[1]);

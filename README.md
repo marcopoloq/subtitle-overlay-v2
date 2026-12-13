@@ -14,6 +14,7 @@ A [Tampermonkey](https://www.tampermonkey.net/) userscript that shows a custom s
   - Hover over a word to look it up with the [Jisho](https://jisho.org/) API. Click to pin the entry.
   - Words are colour-coded by JLPT level.
 - Picks the same subtitle track as on the previous episode.
+- Shows subtitles stored by `subtitle-downloader-local.js` as `Library: <language>` tracks (read-only; the overlay never downloads or stores).
 - Adjustable font size, vertical position and timing offset. Each slot's font size and language choice are remembered.
 
 ## Install
@@ -52,6 +53,7 @@ The script only displays subtitles that the site already serves to you. It doesn
 - the site's own subtitle files (`@connect` entries for iQiyi, Youku and so on)
 - `jisho.org` for dictionary lookups
 - `cdn.jsdelivr.net` for the kuromoji dictionary, cached in IndexedDB
+- No request for the subtitle library: it reads the `tm-subtitle-library` IndexedDB database that the local downloader fills, and never creates it.
 
 Settings are stored in `localStorage`, per site. Nothing is sent to any server of mine.
 

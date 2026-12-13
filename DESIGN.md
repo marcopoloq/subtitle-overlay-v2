@@ -149,7 +149,16 @@ Automatically select the same subtitle as on the previous episode.
 - Update `panel.spec.js`, `captions.spec.js`, `languageSwitch.spec.js`, `popup.spec.js`, `fontSizePersistence.spec.js` and `autoTrack.spec.js` for the new shapes. `hotkeys.spec.js` stays unchanged.
 - Add: bottom language select and per-slot persistence; bottom offset and reset; bottom hover/click opens the popup with the bottom cache; a switch on one slot leaves the other slot's popup open.
 
+## Patch 3: Subtitle library (read-only)
+
+- The overlay only reads. `subtitle-downloader-local.js` owns the `tm-subtitle-library` database (v1, store `subtitles`, in-line key `id`, index `byVideo` on `['site', 'videoId']`, raw SRT in `srt`).
+- `core/db.js` opens it read-only and aborts the upgrade, so no empty database is created before the downloader has run. A missing database reads as no entries.
+- `withLibrary(source, library, siteName)` wraps all four sources in `createSite`: library tracks `Library: <label>` are appended to the site tracks, `loadCues` parses the stored SRT with `parseSrt`, and `getVideoId()` falls back to the episode id while entries exist.
+- Lookup is by `site` + watch id only (`getEpisodeInfo().videoId`; Netflix: URL id, base: `getVideoId()` with `'current'` turned into `''`). Season, episode and title are display data and never used.
+- The entries of the current episode are cached and re-read on episode change only; a download made while the episode is open shows after the next episode change.
+
 ### Patch 3
 
 - Add modifier-keybinds do asdw (ctrl+asdw) to navigate bottom track cues.
 - YouTube support.
+
