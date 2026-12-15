@@ -1,7 +1,7 @@
 import { CapturedSource } from '../sources/CapturedSource.js';
+import { createAutoTrack } from '../autoTrack.js';
 import { NetflixSource } from '../sources/NetflixSource.js';
 import { SubtitleLibrary } from '../library/SubtitleLibrary.js';
-import { createAutoTrack } from '../autoTrack.js';
 import { withLibrary } from '../library/withLibrary.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -64,7 +64,9 @@ describe('SubtitleLibrary.findForEpisode', () => {
 		expect(await new SubtitleLibrary(store).findForEpisode({ site: 'netflix', videoId: '' })).toEqual([]);
 		expect(store.getAllFromIndex).not.toHaveBeenCalled();
 		expect(await new SubtitleLibrary(store).findForEpisode({ site: 'netflix', videoId: '1' })).toEqual([]);
-		expect(await new SubtitleLibrary({ getAllFromIndex: async () => { throw new Error('x'); } }).findForEpisode({ site: 'netflix', videoId: '1' })).toEqual([]);
+		expect(await new SubtitleLibrary({ getAllFromIndex: async () => {
+			throw new Error('x');
+		} }).findForEpisode({ site: 'netflix', videoId: '1' })).toEqual([]);
 	});
 });
 

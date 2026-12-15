@@ -278,3 +278,85 @@ describe('toggle bottom track (x)', () => {
 		expect(repeat.defaultPrevented).toBe(true);
 	});
 });
+
+describe('bottom track cue hotkeys (Shift+a/d/w)', () => {
+	let bottomCues;
+
+	beforeEach(() => {
+		bottomCues = [
+			{ start: 100000, end: 102000, text: 'x' },
+			{ start: 200000, end: 202000, text: 'y' },
+			{ start: 300000, end: 302000, text: 'z' },
+		];
+		handleKeydown = createHotkeyHandler(player, () => cues, () => 0, { getBottomCues: () => bottomCues, getBottomOffset: () => 500 });
+	});
+
+	it('seeks bottom cues with the bottom offset included', () => {
+		player.currentTime = 200600;
+		const event = press('D', { shiftKey: true });
+		expect(lastSeek()).toBe(300500 + 30);
+		expect(event.defaultPrevented).toBe(true);
+		expect(event.stopImmediatePropagation).toHaveBeenCalled();
+
+		vi.advanceTimersByTime(2000);
+		player.currentTime = 200600;
+		press('A', { shiftKey: true });
+		expect(lastSeek()).toBe(100500 + 30);
+
+		vi.advanceTimersByTime(2000);
+		press('W', { shiftKey: true });
+		expect(lastSeek()).toBe(200500 + 30);
+	});
+
+	it('does not fire the top map while Shift is held, Shift+S included', () => {
+		player.currentTime = 1000;
+		cues = [{ start: 10000, end: 12000, text: 'a' }];
+		bottomCues = [];
+
+		for (const key of ['A', 'D', 'W', 'S', 'X']) {
+			expect(press(key, { shiftKey: true }).defaultPrevented).toBe(false);
+		}
+		expect(player.seek).not.toHaveBeenCalled();
+		expect(player.pause).not.toHaveBeenCalled();
+	});
+
+	it('Shift+S does nothing even with bottom cues', () => {
+		player.currentTime = 1000;
+
+		expect(press('S', { shiftKey: true }).defaultPrevented).toBe(false);
+		expect(player.pause).not.toHaveBeenCalled();
+	});
+
+	it('works with no top cues', () => {
+		cues = [];
+		player.currentTime = 1000;
+		press('D', { shiftKey: true });
+
+		expect(lastSeek()).toBe(100500 + 30);
+	});
+
+	it('falls through without bottom cues', () => {
+		bottomCues = [];
+		player.currentTime = 1000;
+		const event = press('D', { shiftKey: true });
+
+		expect(player.seek).not.toHaveBeenCalled();
+		expect(event.defaultPrevented).toBe(false);
+		expect(event.stopImmediatePropagation).not.toHaveBeenCalled();
+	});
+
+	it('still fires the top map for Caps Lock upper-case keys', () => {
+		player.currentTime = 1000;
+		press('D', { shiftKey: false });
+
+		expect(lastSeek()).toBe(10030);
+	});
+
+	it('keeps jump state separate from the top map', () => {
+		player.currentTime = 1000;
+		press('d');
+		press('D', { shiftKey: true });
+
+		expect(player.seek.mock.calls.map(([ms]) => ms)).toEqual([10030, 100500 + 30]);
+	});
+});

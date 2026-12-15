@@ -125,7 +125,7 @@ Automatically select the same subtitle as on the previous episode.
 
 - **Same features:** the bottom slot gets everything the top slot has: language select and error line, timing offset with "Reset timing", font size, Clear, and the hover/click popup. This supersedes the Patch 1 note that the language dropdown is top only, and the top-only interactivity.
 - **Only difference:** the bottom slot alone has a hide key (`x`, `isBottomHidden`, `tm-srt-concealed`). The top slot gets no hide key.
-- **Hotkeys:** `a`/`d`/`w`/`s` stay on the top track, with the offset from `state.top.offsetMs`; `hotkeys.js` does not change. Bottom seek keys are the separate ctrl+asdw item above.
+- **Hotkeys:** `a`/`d`/`w`/`s` stay on the top track, with the offset from `state.top.offsetMs`; Bottom seek keys are Shift+asdw (see Patch 3 decisions), which changes `hotkeys.js`.
 - **Vertical position:** stays global (`state.bottomPercent`, one field in the panel header, one caption container).
 - **Language:** per slot, with a per-slot storage key. Top defaults to JP, bottom defaults to None. Modules stay shared per code, so the dictionary loads once.
 - **Popup:** one shared `Popup`, with the cache chosen per open (the slot that owns the hovered word). A language switch on a slot closes the popup only if that slot owns the open word.
@@ -159,6 +159,18 @@ Automatically select the same subtitle as on the previous episode.
 
 ### Patch 3
 
-- Add modifier-keybinds do asdw (ctrl+asdw) to navigate bottom track cues.
 - YouTube support.
+- Add modifier keybinds to navigate bottom track cues (Shift+adw).
+
+### Patch 3 decisions
+
+**Bottom track hotkeys**
+
+- **Keys:** Shift+`a` previous cue, Shift+`d` next cue, Shift+`w` restart current cue. There is no Shift+`s`; `s` stays the single pause / resume key.
+- **Modifier:** Shift, not Ctrl. Ctrl+W closes the tab on Windows and Linux and cannot be intercepted, and Ctrl+S/D/A are browser shortcuts.
+- **Maps:** the top map now rejects Shift. Before, Shift+A fired the top action, because the handler lowercased `event.key` and only rejected ctrl, meta and alt. A separate Shift-only bottom map is added. This supersedes the Patch 2 note that `hotkeys.js` does not change.
+- **Matching:** `event.key.toLowerCase()` with `event.shiftKey` choosing the map. Not `event.code`, so non-QWERTY layouts keep working, and Caps Lock does not change which map fires.
+- **Gate:** active whenever the bottom slot has cues, the same as `x`. No top track needed, and the concealed state does not matter. When it does nothing, the key is not captured and the site keeps it.
+- **Offset:** bottom seeks use `state.bottom.offsetMs`; top seeks keep `state.top.offsetMs`. Offsets stay per slot.
+- **Tests:** in `hotkeys.spec.js` against a fake `Player`: Shift+A/D/W seek bottom cues with the bottom offset; plain A/D/W/S no longer fire with Shift held; the bottom gate works with no top track and falls through when the bottom is empty. Netflix and YouTube are checked manually in the dev harness for sites claiming Shift+A/D/W.
 

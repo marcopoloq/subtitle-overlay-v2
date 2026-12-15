@@ -10,7 +10,8 @@ import { createOverlay, placeOverlay, updateOverlay } from './overlay.js';
  *
  * 1. The top and bottom tracks are identical: a local SRT file or a site track, each with its own language, timing offset and font size.
  * 2. Polls the player's clock and shows the active cue of each track, top above bottom.
- * 3. Keys (top track only): a/d/w seek to the previous/next/current cue (offset included), s toggles pause. x (bottom track only) hides/shows the bottom caption.
+ * 3. Keys (top track only): a/d/w seek to the previous/next/current cue (offset included), s toggles pause.
+ *    With a bottom track, Shift+a/d/w do the same on its cues (its offset included) and x hides/shows the bottom caption.
  * 4. Both captions' words are coloured and clickable once their slot's language module has loaded (None keeps plain text).
  */
 export function start(site) {
@@ -19,6 +20,7 @@ export function start(site) {
 		createOverlay(site);
 		installHotkeys(site.player, () => state.top.cues, () => state.top.offsetMs, {
 			getBottomCues: () => state.bottom.cues,
+			getBottomOffset: () => state.bottom.offsetMs,
 			toggleBottom: () => {
 				state.isBottomHidden = !state.isBottomHidden;
 			},

@@ -6,7 +6,8 @@ const TARGET_ARRIVED_MS = 250;
 const TARGET_MAX_AGE_MS = 1000;
 
 /**
- * Key to action name. Only these keys are handled, a/d/w/s while a top track is loaded and x while a bottom track is loaded; no remapping.
+ * Key to action name for the unshifted keys: a/d/w/s while a top track is loaded, x while a bottom track is loaded; no remapping.
+ * Shift is rejected here so the Shift map below owns those combinations.
  */
 export const HOTKEYS = {
 	a: 'previousCue',
@@ -16,6 +17,15 @@ export const HOTKEYS = {
 	x: 'toggleBottom',
 };
 
+/**
+ * Shift+key to action name, seeking the bottom track's cues while a bottom track is loaded. There is no Shift+s.
+ */
+export const BOTTOM_HOTKEYS = {
+	a: 'previousCue',
+	d: 'nextCue',
+	w: 'restartCue',
+};
+
 const STEP_BY_ACTION = { previousCue: 'previous', nextCue: 'next', restartCue: 'current' };
 
 function isTypingTarget(target) {
@@ -23,12 +33,10 @@ function isTypingTarget(target) {
 }
 
 /**
- * Builds the keydown handler: the actions run against the Player API, with `getCues` giving the top track's cues
- * and `getOffset` its timing offset (ms), which seek targets include.
- * `getBottomCues` gates the x action and `toggleBottom` runs it.
+ * Builds a cue stepper for one track: `getCues` and `getOffset` (ms) feed the seek target.
+ * Each stepper keeps its own last jump, so quick taps step from it while the async seek has not moved the clock yet.
  */
-export function createHotkeyHandler(player, getCues, getOffset = () => 0, { getBottomCues = () => [], toggleBottom = () => {} } = {}) {
-	// The last jump, so quick taps step from it while the async seek has not moved the clock yet.
+function createCueStepper(player, getCues, getOffset) {
 	let lastJump = null;
 
 	function getReferenceTime() {
@@ -44,25 +52,43 @@ export function createHotkeyHandler(player, getCues, getOffset = () => 0, { getB
 		return player.currentTime;
 	}
 
+	return function stepToCue(action) {
+		const target = findStepTarget(getCues(), getReferenceTime(), STEP_BY_ACTION[action], getOffset());
+		if (target === null) return;
+
+		if (player.seek(target + SEEK_NUDGE_MS)) lastJump = { target, at: Date.now() };
+	};
+}
+
+/**
+ * Builds the keydown handler: the actions run against the Player API, with `getCues` giving the top track's cues
+ * and `getOffset` its timing offset (ms), which seek targets include.
+ * `getBottomCues` gates the x action and Shift+a/d/w (seeking with `getBottomOffset`); `toggleBottom` runs x.
+ */
+export function createHotkeyHandler(
+	player,
+	getCues,
+	getOffset = () => 0,
+	{ getBottomCues = () => [], getBottomOffset = () => 0, toggleBottom = () => {} } = {},
+) {
+	const stepTop = createCueStepper(player, getCues, getOffset);
+	const stepBottom = createCueStepper(player, getBottomCues, getBottomOffset);
+
 	const actions = {
 		toggleBottom,
 		togglePause() {
 			if (player.isPaused) player.play();
 			else player.pause();
 		},
-		stepToCue(action) {
-			const target = findStepTarget(getCues(), getReferenceTime(), STEP_BY_ACTION[action], getOffset());
-			if (target === null) return;
-
-			if (player.seek(target + SEEK_NUDGE_MS)) lastJump = { target, at: Date.now() };
-		},
 	};
 
 	return function handleKeydown(event) {
-		const action = HOTKEYS[event.key.toLowerCase()];
+		const key = event.key.toLowerCase();
+		const action = (event.shiftKey ? BOTTOM_HOTKEYS : HOTKEYS)[key];
 
 		if (!action || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
-		const cuesForAction = action === 'toggleBottom' ? getBottomCues() : getCues();
+		const isBottomAction = event.shiftKey || action === 'toggleBottom';
+		const cuesForAction = isBottomAction ? getBottomCues() : getCues();
 		if (!cuesForAction.length) return;
 		if (!Number.isFinite(player.currentTime)) return;
 
@@ -72,7 +98,7 @@ export function createHotkeyHandler(player, getCues, getOffset = () => 0, { getB
 
 		if (event.repeat) return;
 
-		if (action in STEP_BY_ACTION) actions.stepToCue(action);
+		if (action in STEP_BY_ACTION) (event.shiftKey ? stepBottom : stepTop)(action);
 		else actions[action]();
 	};
 }

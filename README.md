@@ -24,7 +24,7 @@ A [Tampermonkey](https://www.tampermonkey.net/) userscript that shows a custom s
 
 ## Hotkeys
 
-They are active when a top track is loaded.
+`a`/`d`/`w`/`s` are active when a top track is loaded.
 
 | Key | Action                    |
 | --- | ------------------------- |
@@ -33,8 +33,11 @@ They are active when a top track is loaded.
 | `w` | Restart current cue       |
 | `s` | Pause / resume            |
 | `x` | Hide / show bottom track  |
+| `Shift+a` | Previous bottom cue |
+| `Shift+d` | Next bottom cue     |
+| `Shift+w` | Restart current bottom cue |
 
-`x` works whenever the bottom track has cues.
+`x` and `Shift+a/d/w` work whenever the bottom track has cues, with or without a top track. There is no `Shift+s`.
 
 ## Development
 
