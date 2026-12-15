@@ -6,13 +6,14 @@
 // @license      MIT
 // @homepageURL  https://github.com/marcopoloq/subtitle-overlay-v2
 // @supportURL   https://github.com/marcopoloq/subtitle-overlay-v2/issues
-// @description  Display a local SRT or site subtitle tracks over Netflix, Viki, iQiyi and Youku, synchronized to playback.
+// @description  Display a local SRT or site subtitle tracks over Netflix, Viki, iQiyi, Youku and YouTube, synchronized to playback.
 // @match        https://www.netflix.com/*
 // @match        https://www.viki.com/*
 // @match        https://www.iq.com/*
 // @match        https://www.iqiyi.com/*
 // @match        https://v.youku.com/*
 // @match        https://www.youku.tv/*
+// @match        https://www.youtube.com/*
 // @run-at       document-start
 // @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow

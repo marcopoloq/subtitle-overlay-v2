@@ -7,6 +7,7 @@ import { SubtitleLibrary } from './library/SubtitleLibrary.js';
 import { VikiSource } from './sources/VikiSource.js';
 import { withLibrary } from './library/withLibrary.js';
 import { YoukuSource } from './sources/YoukuSource.js';
+import { YouTubeSource } from './sources/YouTubeSource.js';
 
 /**
  * Hostname to the Player and SubtitleSource of that site.
@@ -16,6 +17,7 @@ const SITES = [
 	{ name: 'Viki', hostPattern: /(?:^|\.)viki\.com$/, Player, Source: VikiSource },
 	{ name: 'iQiyi', hostPattern: /(?:^|\.)(?:iq|iqiyi)\.com$/, Player, Source: IqiyiSource },
 	{ name: 'Youku', hostPattern: /(?:^|\.)youku\.(?:com|tv)$/, Player, Source: YoukuSource },
+	{ name: 'YouTube', hostPattern: /(?:^|\.)youtube\.com$/, Player, Source: YouTubeSource },
 ];
 
 /**

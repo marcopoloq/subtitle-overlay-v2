@@ -1,6 +1,6 @@
 # Subtitle Overlay v2
 
-A [Tampermonkey](https://www.tampermonkey.net/) userscript that shows a custom subtitle overlay on video players. It supports Netflix, Viki, Youku and iQiyi, with Japanese dictionary lookup.
+A [Tampermonkey](https://www.tampermonkey.net/) userscript that shows a custom subtitle overlay on video players. It supports Netflix, Viki, Youku, iQiyi and YouTube, with Japanese dictionary lookup.
 
 > This project was written with AI assistance. It was inspired by the Language Reactor plugin and a [Greasy Fork script](https://greasyfork.org/scripts/26654).
 
@@ -8,7 +8,7 @@ A [Tampermonkey](https://www.tampermonkey.net/) userscript that shows a custom s
 
 - Two identical subtitle slots, so you can show two languages at once.
   - Each accepts a custom `.srt` file and has its own language, font size and timing offset.
-- Works on Netflix, Viki, Youku and iQiyi.
+- Works on Netflix, Viki, Youku, iQiyi and YouTube.
 - Japanese support per slot (switchable between None and JP; top defaults to JP, bottom to None).
   - Subtitles are tokenized with [kuromoji](https://github.com/patdx/kuromoji.js), loaded in memory.
   - Hover over a word to look it up with the [Jisho](https://jisho.org/) API. Click to pin the entry.

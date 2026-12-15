@@ -1,7 +1,7 @@
 {
 	"name": "subtitle-overlay-v2",
 	"version": "2.0.0",
-	"description": "Tampermonkey userscript with a custom subtitle overlay for Netflix, Viki, Youku and iQiyi, with Japanese dictionary lookup.",
+	"description": "Tampermonkey userscript with a custom subtitle overlay for Netflix, Viki, Youku, iQiyi and YouTube, with Japanese dictionary lookup.",
 	"private": true,
 	"type": "module",
 	"license": "MIT",

@@ -2,7 +2,7 @@ import { createSite } from './registry.js';
 import { start } from './app.js';
 
 /*
- * Subtitle overlay v2: shows local SRT or site subtitle tracks over Netflix, Viki, Youku and iQiyi.
+ * Subtitle overlay v2: shows local SRT or site subtitle tracks over Netflix, Viki, Youku, iQiyi and YouTube.
  * The hostname registry pairs a Player (video control) with a SubtitleSource (track discovery, fetching, parsing).
  */
 const site = createSite(location.hostname);

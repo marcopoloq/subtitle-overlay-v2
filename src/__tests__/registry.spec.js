@@ -11,6 +11,7 @@ describe('createSite', () => {
 		['www.iqiyi.com', 'iQiyi', Player, 'iqiyi'],
 		['v.youku.com', 'Youku', Player, 'youku'],
 		['www.youku.tv', 'Youku', Player, 'youku'],
+		['www.youtube.com', 'YouTube', Player, 'youtube'],
 	])('pairs %s with its player and source', (hostname, name, PlayerClass, siteName) => {
 		const site = createSite(hostname);
 
