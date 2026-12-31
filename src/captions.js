@@ -5,7 +5,7 @@ import { findCueIndex, getUpcomingCues } from './subtitles/cues.js';
 // Segments per language and cue, so a cue is tokenized once per language (rendering and prefetching both ask).
 const cueSegments = new WeakMap();
 
-function getSegments(language, cue) {
+export function getSegments(language, cue) {
 	if (!cueSegments.has(language)) cueSegments.set(language, new WeakMap());
 
 	const segmentsOfLanguage = cueSegments.get(language);

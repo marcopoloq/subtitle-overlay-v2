@@ -62,7 +62,7 @@ export function placeOverlay() {
 }
 
 /**
- * One playback tick: refreshes the track selects, clears the tracks on an episode switch and updates the captions.
+ * One playback tick: refreshes the track selects, clears the tracks on an episode switch and updates the captions and the cue list.
  */
 export function updateOverlay(site) {
 	const overlay = $('#' + OVERLAY_ID);
@@ -85,4 +85,5 @@ export function updateOverlay(site) {
 	panelControls.applyAutoTracks();
 
 	updateCaptions(overlay, site.player);
+	panelControls.updateCueList();
 }

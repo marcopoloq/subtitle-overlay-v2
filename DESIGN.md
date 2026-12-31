@@ -2,7 +2,7 @@
 
 Historical design decisions for each part of the script.
 
-## Part 1: Set up file structure.
+## 0.1: Set up file structure.
 
 1. A function that takes an SRT file to display. This is the same for all players.
 2. A collection of all hotkeys. This is the same for all players.
@@ -12,7 +12,7 @@ Historical design decisions for each part of the script.
    - 4b. Each site uses a completely different way of fetching subtitles, and a different subtitle format.
    - 4c. Add parsers for each subtitle format that turns them into a `{start, end, text}` format.
 
-### Part 1 decisions
+### 0.1 decisions
 
 - **Player and fetching:** separate per site.
   - A `Player` subclass covers seek, play, pause, the video element and the caption mount point.
@@ -33,20 +33,20 @@ Historical design decisions for each part of the script.
 
   They are a declarative key-to-action map run against the `Player` API, and are only active when a top track is loaded. No remapping.
 - **Build:** Vite, one bundled userscript, `header.txt`, dev harness with fake video, with `build:subtitle-overlay-v2` and `dev:subtitle-overlay-v2` npm scripts.
-- **UI scope:** cue rendering (top and bottom slots), file and track picker, vertical position, font size. The Japanese tokenizing, popup, JLPT colours and timing offset are left for Part 2.
+- **UI scope:** cue rendering (top and bottom slots), file and track picker, vertical position, font size. The Japanese tokenizing, popup, JLPT colours and timing offset are left for 0.2.
 - **Tests:** unit tests for the SRT parser, each source's format parser (with fixtures), active-cue lookup and the hotkey map against a fake `Player`. Site hooks (Netflix manifest, Youku/iQiyi capture) are checked manually in the dev harness.
 - **Captured-site helper:** the shared helper (Youku/iQiyi) is ported as-is (see 4c).
 
 ---
 
-## Part 2: Japanese dictionary and learning
+## 0.2: Japanese dictionary and learning
 
 1. The dictionary labels words by colour.
 2. Lookup by mouseover.
 
 More languages will be added later, so everything language-specific sits behind one seam.
 
-### Part 2 decisions
+### 0.2 decisions
 
 - **Scope:** Tokenizing, label colours, hover lookup, click-to-pin with full entries, ruby and the manual timing offset. The One Piece second-half toggle is dropped.
 - **Language module:** a `Language` base class with a `JapaneseLanguage` subclass and a registry keyed by language code (`{ ja: JapaneseLanguage }`), the same pattern as `Player` / `SubtitleSource`. A module bundles `load()`, `tokenize(text)`, its label list and `lookup(key)`.
@@ -70,11 +70,11 @@ More languages will be added later, so everything language-specific sits behind 
 
 ---
 
-## Part 3: Auto track
+## 0.3: Auto track
 
 Automatically select the same subtitle as on the previous episode.
 
-### Part 3 decisions
+### 0.3 decisions
 
 - **Scope:** carry-over only.
 - **Remembered choice:** when a site track is picked in a slot, its `label` is saved for that slot. A video's tracks are matched by exact label (not `url`, which differs per episode, and not `lang`, which may be detected late).
@@ -85,15 +85,15 @@ Automatically select the same subtitle as on the previous episode.
 
 ---
 
-## Patch 1
+## 0.3.1
 
 - Add a dropdown to select the language support for the top track. Current options are None and JP.
 - Save subtitle size to local storage so it persists through reloads.
 - Add a hotkey to hide and show the bottom track. The top track is always shown.
 
-### Patch 1 decisions
+### 0.3.1 decisions
 
-- **Supersedes** the Part 2 note that the dropdown and persistence wait for the second language. The hard-coded `ACTIVE_LANGUAGE` goes away.
+- **Supersedes** the 0.2 note that the dropdown and persistence wait for the second language. The hard-coded `ACTIVE_LANGUAGE` goes away.
 - **Language dropdown:** in the Top track section, options None and JP. It sets the active language for the top slot only. It is not a track's detected language.
 - **None:** cues render as plain text, with no tokenizing, hover or click. The kuromoji dictionary is not fetched until JP is first selected, and the panel error line stays empty.
 - **Representation:** a null-object `NoLanguage` registered as `none` next to `ja` (`{ none: NoLanguage, ja: JapaneseLanguage }`), with empty `labels`, identity `tokenize` and empty `lookup`.
@@ -111,7 +111,7 @@ Automatically select the same subtitle as on the previous episode.
 - **UI:** no panel indicator or button for the hidden state. The hotkey is the only control.
 - **Tests:** unit tests for the language registry entry and `NoLanguage`, font size and language persistence (including unavailable storage), the `x` action and its gate against a fake `Player`, and the dropdown switch (popup closed, cue re-rendered, no dictionary load on None).
 
-### Patch 2
+## 0.3.2
 
 - Move the JLPT words to an import.
 - Make the top and bottom slots identical: one shared code path, same features.
@@ -119,13 +119,13 @@ Automatically select the same subtitle as on the previous episode.
   - Add a mantual timing adjustment for the bottom slot.
 - Give bottom track a fixed size of 2 lines to prevent text jumping.
 
-### Patch 2 decisions
+### 0.3.2 decisions
 
 **Identical slots**
 
-- **Same features:** the bottom slot gets everything the top slot has: language select and error line, timing offset with "Reset timing", font size, Clear, and the hover/click popup. This supersedes the Patch 1 note that the language dropdown is top only, and the top-only interactivity.
+- **Same features:** the bottom slot gets everything the top slot has: language select and error line, timing offset with "Reset timing", font size, Clear, and the hover/click popup. This supersedes the 0.3.1 note that the language dropdown is top only, and the top-only interactivity.
 - **Only difference:** the bottom slot alone has a hide key (`x`, `isBottomHidden`, `tm-srt-concealed`). The top slot gets no hide key.
-- **Hotkeys:** `a`/`d`/`w`/`s` stay on the top track, with the offset from `state.top.offsetMs`; Bottom seek keys are Shift+asdw (see Patch 3 decisions), which changes `hotkeys.js`.
+- **Hotkeys:** `a`/`d`/`w`/`s` stay on the top track, with the offset from `state.top.offsetMs`; Bottom seek keys are Shift+asdw (see 0.3.4 decisions), which changes `hotkeys.js`.
 - **Vertical position:** stays global (`state.bottomPercent`, one field in the panel header, one caption container).
 - **Language:** per slot, with a per-slot storage key. Top defaults to JP, bottom defaults to None. Modules stay shared per code, so the dictionary loads once.
 - **Popup:** one shared `Popup`, with the cache chosen per open (the slot that owns the hovered word). A language switch on a slot closes the popup only if that slot owns the open word.
@@ -149,7 +149,7 @@ Automatically select the same subtitle as on the previous episode.
 - Update `panel.spec.js`, `captions.spec.js`, `languageSwitch.spec.js`, `popup.spec.js`, `fontSizePersistence.spec.js` and `autoTrack.spec.js` for the new shapes. `hotkeys.spec.js` stays unchanged.
 - Add: bottom language select and per-slot persistence; bottom offset and reset; bottom hover/click opens the popup with the bottom cache; a switch on one slot leaves the other slot's popup open.
 
-## Patch 3: Subtitle library (read-only)
+## 0.3.3: Subtitle library (read-only)
 
 - The overlay only reads. `subtitle-downloader-local.js` owns the `tm-subtitle-library` database (v1, store `subtitles`, in-line key `id`, index `byVideo` on `['site', 'videoId']`, raw SRT in `srt`).
 - `core/db.js` opens it read-only and aborts the upgrade, so no empty database is created before the downloader has run. A missing database reads as no entries.
@@ -157,36 +157,36 @@ Automatically select the same subtitle as on the previous episode.
 - Lookup is by `site` + watch id only (`getEpisodeInfo().videoId`; Netflix: URL id, base: `getVideoId()` with `'current'` turned into `''`). Season, episode and title are display data and never used.
 - The entries of the current episode are cached and re-read on episode change only; a download made while the episode is open shows after the next episode change.
 
-### Patch 3
+## 0.3.4
 
 - YouTube support.
 - Add modifier keybinds to navigate bottom track cues (Shift+adw).
 
-### Patch 3 decisions
+### 0.3.4 decisions
 
 **Bottom track hotkeys**
 
 - **Keys:** Shift+`a` previous cue, Shift+`d` next cue, Shift+`w` restart current cue. There is no Shift+`s`; `s` stays the single pause / resume key.
 - **Modifier:** Shift, not Ctrl. Ctrl+W closes the tab on Windows and Linux and cannot be intercepted, and Ctrl+S/D/A are browser shortcuts.
-- **Maps:** the top map now rejects Shift. Before, Shift+A fired the top action, because the handler lowercased `event.key` and only rejected ctrl, meta and alt. A separate Shift-only bottom map is added. This supersedes the Patch 2 note that `hotkeys.js` does not change.
+- **Maps:** the top map now rejects Shift. Before, Shift+A fired the top action, because the handler lowercased `event.key` and only rejected ctrl, meta and alt. A separate Shift-only bottom map is added. This supersedes the 0.3.2 note that `hotkeys.js` does not change.
 - **Matching:** `event.key.toLowerCase()` with `event.shiftKey` choosing the map. Not `event.code`, so non-QWERTY layouts keep working, and Caps Lock does not change which map fires.
 - **Gate:** active whenever the bottom slot has cues, the same as `x`. No top track needed, and the concealed state does not matter. When it does nothing, the key is not captured and the site keeps it.
 - **Offset:** bottom seeks use `state.bottom.offsetMs`; top seeks keep `state.top.offsetMs`. Offsets stay per slot.
 - **Tests:** in `hotkeys.spec.js` against a fake `Player`: Shift+A/D/W seek bottom cues with the bottom offset; plain A/D/W/S no longer fire with Shift held; the bottom gate works with no top track and falls through when the bottom is empty. Netflix and YouTube are checked manually in the dev harness for sites claiming Shift+A/D/W.
 
 
-## Patch 4
+## 0.3.5
 
 - Add a per-slot "Keep timing" toggle: the manual timing adjustment survives an episode switch, even with no track loaded.
 - Hide the minimized panel's toggle button in fullscreen.
 
-### Patch 4 decisions
+### 0.3.5 decisions
 
 **Keep timing**
 
 - **Scope:** one toggle per slot, next to that slot's offset field.
 - **Episode switch:** the automatic clear skips the offset reset, so the offset stays with no track loaded. The Clear button and "Reset timing" still zero it.
-- **Persistence:** the toggle is saved per slot in `localStorage`, like the font size. While on, the offset is saved and restored too (supersedes "not persisted" from Patch 2). While off, it is session-only.
+- **Persistence:** the toggle is saved per slot in `localStorage`, like the font size. While on, the offset is saved and restored too (supersedes "not persisted" from 0.3.2). While off, it is session-only.
 - **Unticking:** keeps the current offset, stops saving it and deletes the saved value, so a reload starts at 0.
 - **No show detection:** a kept offset carries over to a different show until you untick or reset.
 
@@ -197,3 +197,23 @@ Automatically select the same subtitle as on the previous episode.
 - **Consequence:** nothing but the toggle reopens a minimized panel, so its settings are out of reach until fullscreen exits. Accepted.
 - **Tests:** a spec asserts the injected stylesheet contains the `:fullscreen` rule (jsdom cannot match `:fullscreen`). Fullscreen itself is checked manually on Netflix and YouTube.
 - **Reference:** the Netflix downloader menu also vanishes in fullscreen, but only because it sits in `body` and is never moved into the fullscreen element. The overlay hides on purpose instead.
+
+---
+
+## 1.0: Cue list
+
+- A view listing every line of a loaded subtitle. Each line is a button that seeks the video to that line.
+
+### 1.0 decisions
+
+- **Placement:** a new collapsible "Cue list" `<details>` in the panel, built by `createCueListSection` in a new `src/cueList.js`. It is not a separate drawer, so it shares the panel's fullscreen limit (0.3.5): once the panel is minimized in fullscreen it cannot be reopened until fullscreen exits.
+- **Slot:** one list with a Top/Bottom switch, defaulting to Top. The choice is session-only. Both slots share the one code path (0.3.2).
+- **Rows:** one `<button>` per cue, showing only the text, with no timestamp. The whole row is the button, so keyboard focus works for free.
+- **Text:** plain text first, then JLPT-coloured segments from the slot's active language, with no ruby and no hover, click or popup. Tokenizing is lazy: an `IntersectionObserver` tokenizes a row when it scrolls into view, sharing the `getSegments` cache with the captions. A row re-renders when the slot's language module becomes ready or the language is switched.
+- **Seek:** a row seeks to `cue.start + slot.offsetMs + 30` ms (the hotkey nudge) via `player.seek`. It leaves the paused or playing state alone.
+- **Active row:** highlighted from `slot.lastCueIndex`, checked on the playback tick. The list auto-scrolls to it, pauses when you scroll by hand, and resumes after 4 s without scrolling.
+- **Rebuild:** the list rebuilds when the slot's cues change (new track, local file, Clear, episode-switch clear leaves it empty). While the section is collapsed or the panel is hidden, nothing is rendered or updated.
+- **Out of scope:** search, filtering, per-cue copy, and showing both slots at once.
+- **Tests:** a new `cueList.spec.js` covering row building, the seek target with offset, the active highlight, the slot switch, the empty state, rebuild on cue change and lazy tokenization against a fake `Language`; `panel.spec.js` updated for the new section. The dev harness is checked manually.
+- **Build:** rebuild `dist/subtitle-overlay-v2.user.js`.
+- **Versioning:** from here on the script is `1.0.0` (`package.json`, `package-lock.json`, `header.txt`). The earlier parts are renamed 0.1 to 0.3 and their patches 0.3.1 to 0.3.5.

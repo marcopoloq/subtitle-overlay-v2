@@ -136,7 +136,12 @@ export function addStyles(labels) {
 			position: absolute;
 			top: 12px;
 			right: 12px;
-			width: min(340px, calc(100vw - 32px));
+			display: flex;
+			gap: 12px;
+			width: min(680px, calc(100vw - 32px));
+			max-height: calc(100vh - 24px);
+			overflow-x: hidden;
+			overflow-y: auto;
 			background: rgba(15, 15, 15, 0.94);
 			color: #fff;
 			border: 1px solid #777;
@@ -150,6 +155,20 @@ export function addStyles(labels) {
 		#${OVERLAY_ID} .tm-srt-panel,
 		#${OVERLAY_ID} .tm-srt-panel * {
 			box-sizing: border-box;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel > details,
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-settings {
+			flex: 1 1 0;
+			min-width: 0;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel.tm-srt-panel > details {
+			margin-top: 0;
+			padding-top: 0;
+			border-top: none;
+			padding-right: 12px;
+			border-right: 1px solid #555;
 		}
 
 		#${OVERLAY_ID} .tm-srt-panel label {
@@ -225,6 +244,15 @@ export function addStyles(labels) {
 			cursor: pointer;
 		}
 
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-fixed-section > summary {
+			list-style: none;
+			cursor: default;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-fixed-section > summary::-webkit-details-marker {
+			display: none;
+		}
+
 		#${OVERLAY_ID} .tm-srt-panel summary:focus-visible {
 			outline: 2px solid #8ab4ff;
 			outline-offset: 2px;
@@ -234,6 +262,43 @@ export function addStyles(labels) {
 		#${OVERLAY_ID} .tm-srt-panel :disabled {
 			opacity: 0.5;
 			cursor: not-allowed;
+		}
+
+		#${OVERLAY_ID} .tm-srt-cue-list {
+			max-height: calc(100vh - 100px);
+			overflow-y: auto;
+			margin-top: 6px;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-cue {
+			display: block;
+			width: 100%;
+			margin: 0 0 2px;
+			padding: 4px 6px;
+			text-align: left;
+			border-color: transparent;
+			background: transparent;
+			overflow-wrap: anywhere;
+			white-space: pre-line;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-cue:hover {
+			background: #333;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-cue.tm-srt-cue-active {
+			background: #26456e;
+			border-color: #8ab4ff;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-cue-switch button[aria-pressed="true"] {
+			background: #26456e;
+			border-color: #8ab4ff;
+		}
+
+		#${OVERLAY_ID} .tm-srt-cue-empty {
+			margin-top: 7px;
+			color: #bbb;
 		}
 
 		#${OVERLAY_ID} .tm-srt-status {

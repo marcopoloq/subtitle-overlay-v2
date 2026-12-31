@@ -1,7 +1,7 @@
 import { findStepTarget } from './subtitles/cues.js';
 
 // Netflix can land a few ms before the requested time, which would show the previous cue.
-const SEEK_NUDGE_MS = 30;
+export const SEEK_NUDGE_MS = 30;
 const TARGET_ARRIVED_MS = 250;
 const TARGET_MAX_AGE_MS = 1000;
 

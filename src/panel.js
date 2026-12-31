@@ -1,4 +1,5 @@
 import { createAutoTrack } from './autoTrack.js';
+import { createCueListSection } from './cueList.js';
 import { getLanguageOptions } from './languages/registry.js';
 import { makeElement } from './core/dom.js';
 import { parseSrt } from './subtitles/srtParser.js';
@@ -283,24 +284,30 @@ function createSlotSection(slot, { source, siteName, captions }) {
 
 /**
  * Builds the settings panel and its toggle button; `clearTracks` empties both slots and their controls;
- * `syncTracks` refreshes the track selects from the source; `applyAutoTracks` re-selects each slot's remembered track.
+ * `syncTracks` refreshes the track selects from the source; `applyAutoTracks` re-selects each slot's remembered track; `updateCueList` is the cue list's per-tick refresh.
  */
 export function createPanel({ site, captions }) {
 	const panel = makeElement('div', 'tm-srt-panel');
 	panel.id = PANEL_ID;
 
 	const hideButton = makeButton('Hide panel', 'tm-srt-hide');
-	panel.appendChild(hideButton);
-	panel.appendChild(makeElement('strong', '', 'Subtitle overlay'));
-	panel.appendChild(createPositionField(captions.container, site.player));
+	const settings = makeElement('div', 'tm-srt-settings');
+	settings.appendChild(makeElement('strong', '', 'Subtitle overlay'));
+	settings.appendChild(createPositionField(captions.container, site.player));
 
 	const options = { source: site.source, siteName: site.name, captions };
 	const sections = [state.top, state.bottom].map((slot) => createSlotSection(slot, options));
 
 	for (const { section } of sections) {
 		section.open = true;
-		panel.appendChild(section);
+		settings.appendChild(section);
 	}
+
+	const cueList = createCueListSection({ player: site.player });
+	cueList.section.open = true;
+	cueList.section.classList.add('tm-srt-fixed-section');
+	cueList.section.querySelector('summary').addEventListener('click', (event) => event.preventDefault());
+	panel.append(hideButton, cueList.section, settings);
 
 	const toggle = makeButton('Subtitle settings', 'tm-srt-toggle');
 
@@ -330,5 +337,6 @@ export function createPanel({ site, captions }) {
 		applyAutoTracks() {
 			sections.forEach((section) => section.applyAutoTrack());
 		},
+		updateCueList: cueList.update,
 	};
 }

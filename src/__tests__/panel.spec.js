@@ -176,3 +176,14 @@ describe('identical slot sections', () => {
 		expect(state.top.offsetMs).toBe(200);
 	});
 });
+
+describe('panel cue list section', () => {
+	it('adds an expanded Cue list section and exposes its tick update', () => {
+		const { panel, updateCueList } = makePanel();
+		const section = sectionOf(panel, 'Cue list');
+
+		expect(section).toBeDefined();
+		expect(section.open).toBe(true);
+		expect(updateCueList).toBeTypeOf('function');
+	});
+});
