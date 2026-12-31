@@ -174,3 +174,26 @@ Automatically select the same subtitle as on the previous episode.
 - **Offset:** bottom seeks use `state.bottom.offsetMs`; top seeks keep `state.top.offsetMs`. Offsets stay per slot.
 - **Tests:** in `hotkeys.spec.js` against a fake `Player`: Shift+A/D/W seek bottom cues with the bottom offset; plain A/D/W/S no longer fire with Shift held; the bottom gate works with no top track and falls through when the bottom is empty. Netflix and YouTube are checked manually in the dev harness for sites claiming Shift+A/D/W.
 
+
+## Patch 4
+
+- Add a per-slot "Keep timing" toggle: the manual timing adjustment survives an episode switch, even with no track loaded.
+- Hide the minimized panel's toggle button in fullscreen.
+
+### Patch 4 decisions
+
+**Keep timing**
+
+- **Scope:** one toggle per slot, next to that slot's offset field.
+- **Episode switch:** the automatic clear skips the offset reset, so the offset stays with no track loaded. The Clear button and "Reset timing" still zero it.
+- **Persistence:** the toggle is saved per slot in `localStorage`, like the font size. While on, the offset is saved and restored too (supersedes "not persisted" from Patch 2). While off, it is session-only.
+- **Unticking:** keeps the current offset, stops saving it and deletes the saved value, so a reload starts at 0.
+- **No show detection:** a kept offset carries over to a different show until you untick or reset.
+
+**Hide toggle in fullscreen**
+
+- **Scope:** only the minimized panel's toggle button (`tm-srt-toggle`) is hidden. Captions, hotkeys and an already open panel are untouched.
+- **Mechanism:** one CSS rule in `styles.js`, `:fullscreen #OVERLAY_ID .tm-srt-toggle { display: none }`. It matches because `placeOverlay()` moves the overlay into the fullscreen element. No JS, no state.
+- **Consequence:** nothing but the toggle reopens a minimized panel, so its settings are out of reach until fullscreen exits. Accepted.
+- **Tests:** a spec asserts the injected stylesheet contains the `:fullscreen` rule (jsdom cannot match `:fullscreen`). Fullscreen itself is checked manually on Netflix and YouTube.
+- **Reference:** the Netflix downloader menu also vanishes in fullscreen, but only because it sits in `body` and is never moved into the fullscreen element. The overlay hides on purpose instead.

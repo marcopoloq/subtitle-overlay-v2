@@ -5,6 +5,7 @@ import { parseSrt } from './subtitles/srtParser.js';
 import { state } from './state.js';
 import { clampFontSize, saveFontSize } from './fontSizeStorage.js';
 import { clearSlot, resetSlotCursor, setSlotCues } from './subtitles/slots.js';
+import { deleteKeptOffset, saveKeepTiming, saveKeptOffset } from './keepTimingStorage.js';
 import { fontSizeCss, positionCaptions } from './captions.js';
 
 const PANEL_ID = 'tm-external-srt-panel';
@@ -32,6 +33,17 @@ function makeNumberField(labelText, { min, max, step, value }) {
 	input.value = String(value);
 	label.appendChild(input);
 	return { label, input };
+}
+
+/**
+ * Builds a text-less checkbox; `description` is its tooltip.
+ */
+function makeCheckbox(description, checked) {
+	const input = makeElement('input');
+	input.type = 'checkbox';
+	input.checked = checked;
+	input.title = description;
+	return input;
 }
 
 function makeOption(value, text) {
@@ -185,7 +197,14 @@ function createSlotSection(slot, { source, siteName, captions }) {
 	const font = makeNumberField('Font size (vw)', { min: 1, max: 4, step: 0.1, value: slot.fontSizeVw });
 	section.appendChild(font.label);
 
-	const offset = makeNumberField('Manual timing adjustment (ms)', { min: -600000, max: 600000, step: 100, value: slot.offsetMs });
+	const offset = makeNumberField('', { min: -600000, max: 600000, step: 100, value: slot.offsetMs });
+	const keepTiming = { input: makeCheckbox('Keep timing across episodes', slot.keepOffset) };
+	const offsetHeader = makeElement('div', 'tm-srt-inline-header');
+	offsetHeader.append(makeElement('span', '', 'Manual timing adjustment (ms)'), makeElement('span', '', 'Save'));
+	const offsetRow = makeElement('div', 'tm-srt-inline');
+	offsetRow.append(offset.input, keepTiming.input);
+	offset.label.prepend(offsetHeader);
+	offset.label.appendChild(offsetRow);
 	section.appendChild(offset.label);
 
 	const resetButton = makeButton('Reset timing');
@@ -211,7 +230,16 @@ function createSlotSection(slot, { source, siteName, captions }) {
 		slot.offsetMs = value;
 		offset.input.value = String(value);
 		resetSlotCursor(slot);
+		if (slot.keepOffset) saveKeptOffset(slot.name, value);
 	}
+
+	keepTiming.input.addEventListener('change', () => {
+		slot.keepOffset = keepTiming.input.checked;
+		saveKeepTiming(slot.name, slot.keepOffset);
+
+		if (slot.keepOffset) saveKeptOffset(slot.name, slot.offsetMs);
+		else deleteKeptOffset(slot.name);
+	});
 
 	offset.input.addEventListener('change', () => {
 		const value = Number(offset.input.value);
@@ -226,13 +254,13 @@ function createSlotSection(slot, { source, siteName, captions }) {
 		loadTrack({ source, siteName, select: track.select, slot, caption, status });
 	});
 
-	function clear() {
+	function clear({ keepTimingOffset = false } = {}) {
 		clearSlot(slot);
 		caption.textContent = '';
 		file.input.value = '';
 		track.select.value = '';
 		status.textContent = IDLE_STATUS;
-		setOffset(0);
+		if (!keepTimingOffset) setOffset(0);
 	}
 
 	const autoTrack = createAutoTrack(slot.name, track.select, source);
@@ -243,7 +271,14 @@ function createSlotSection(slot, { source, siteName, captions }) {
 	});
 	bindFontInput(font.input, slot, caption);
 
-	return { section, clear, syncTracks: track.sync, applyAutoTrack: autoTrack.apply };
+	/**
+	 * The episode-switch clear: keeps the offset when Keep timing is on.
+	 */
+	function clearForEpisodeSwitch() {
+		clear({ keepTimingOffset: slot.keepOffset });
+	}
+
+	return { section, clear: clearForEpisodeSwitch, syncTracks: track.sync, applyAutoTrack: autoTrack.apply };
 }
 
 /**

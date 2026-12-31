@@ -15,7 +15,7 @@ A [Tampermonkey](https://www.tampermonkey.net/) userscript that shows a custom s
   - Words are colour-coded by JLPT level.
 - Picks the same subtitle track as on the previous episode.
 - Shows subtitles stored by `subtitle-downloader-local.js` as `Library: <language>` tracks (read-only; the overlay never downloads or stores).
-- Adjustable font size, vertical position and timing offset. Each slot's font size and language choice are remembered.
+- Adjustable font size, vertical position and timing offset. Each slot's font size and language choice are remembered. An optional per-slot "Keep timing" toggle keeps the timing offset across episode switches (and reloads).
 
 ## Install
 

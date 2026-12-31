@@ -172,6 +172,28 @@ export function addStyles(labels) {
 			border-radius: 4px;
 		}
 
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-inline {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-inline input[type="number"] {
+			flex: 1;
+			min-width: 0;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-inline-header {
+			display: flex;
+			justify-content: space-between;
+			align-items: baseline;
+			margin-bottom: 3px;
+		}
+
+		#${OVERLAY_ID} .tm-srt-panel .tm-srt-inline input[type="checkbox"] {
+			margin: 0;
+		}
+
 		#${OVERLAY_ID} .tm-srt-panel button {
 			cursor: pointer;
 			margin: 5px 4px 0 0;
@@ -232,6 +254,10 @@ export function addStyles(labels) {
 			padding: 8px 10px;
 			cursor: pointer;
 			font: 13px Arial, sans-serif;
+		}
+
+		:fullscreen #${OVERLAY_ID} .tm-srt-toggle {
+			display: none;
 		}
 
 		#${OVERLAY_ID} .tm-srt-caption.tm-srt-concealed {
